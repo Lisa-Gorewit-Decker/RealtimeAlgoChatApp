@@ -22,6 +22,17 @@ import { createIpRateLimit } from "../middlewares/rateLimit";
 
 const router = Router();
 const MODERATION_HISTORY_WINDOW_MS = 60 * 1_000;
+const ADMIN_MODERATION_MUTATION_LIMITER = createIpRateLimit({
+  windowMs: 60 * 1_000,
+  max: 20,
+const MODERATION_DELETE_MESSAGE_LIMITER = createIpRateLimit({
+  windowMs: 60 * 1_000,
+  max: 30,
+});
+const MODERATION_ROOM_BAN_LIMITER = createIpRateLimit({
+  windowMs: MODERATION_HISTORY_WINDOW_MS,
+  max: 30,
+});
 const MODERATION_DELETE_MESSAGE_LIMITER = createIpRateLimit({
   scope: "moderation-delete-message",
   windowMs: 60 * 1_000,
@@ -193,7 +204,7 @@ router.delete("/:roomId/messages/:messageId", MODERATION_DELETE_MESSAGE_LIMITER,
   }
 });
 
-router.post("/:roomId/ban", async (req, res, next) => {
+router.post("/:roomId/ban", MODERATION_ROOM_BAN_LIMITER, async (req, res, next) => {
   const actorId = await requireAuthorizedUser(req, res);
   if (!actorId) return;
   const roomId = req.params["roomId"];
@@ -287,6 +298,23 @@ router.post(
       res.status(403).json({ error: "Administrator accounts cannot be banned." });
       return;
     }
+router.post("/ban", ADMIN_MODERATION_MUTATION_LIMITER, async (req, res, next) => {
+  const actorId = await requireAuthorizedUser(req, res);
+  if (!actorId) return;
+  if (!isConfiguredAdmin(actorId)) {
+    res.status(403).json({ error: "Administrator permission required." });
+    return;
+  }
+  const rawTargetId = req.body?.["userId"];
+  if (typeof rawTargetId !== "string" || !rawTargetId.trim()) {
+    res.status(400).json({ error: "userId required" });
+    return;
+  }
+  const targetId = rawTargetId.trim();
+  if (targetId === actorId || isConfiguredAdmin(targetId)) {
+    res.status(403).json({ error: "Administrator accounts cannot be banned." });
+    return;
+  }
 
     try {
       await setAccountBan(targetId, true);
@@ -314,6 +342,18 @@ router.delete(
       res.status(400).json({ error: "userId required" });
       return;
     }
+router.delete("/ban/:userId", ADMIN_MODERATION_MUTATION_LIMITER, async (req, res, next) => {
+  const actorId = await requireAuthorizedUser(req, res);
+  if (!actorId) return;
+  if (!isConfiguredAdmin(actorId)) {
+    res.status(403).json({ error: "Administrator permission required." });
+    return;
+  }
+  const targetId = req.params["userId"];
+  if (!targetId?.trim()) {
+    res.status(400).json({ error: "userId required" });
+    return;
+  }
 
     try {
       await setAccountBan(targetId, false);
