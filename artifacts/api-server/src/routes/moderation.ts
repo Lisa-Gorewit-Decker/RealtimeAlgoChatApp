@@ -295,27 +295,31 @@ router.post("/ban", async (req, res, next) => {
   }
 });
 
-router.delete("/ban/:userId", async (req, res, next) => {
-  const actorId = await requireAuthorizedUser(req, res);
-  if (!actorId) return;
-  if (!isConfiguredAdmin(actorId)) {
-    res.status(403).json({ error: "Administrator permission required." });
-    return;
-  }
-  const targetId = req.params["userId"];
-  if (!targetId?.trim()) {
-    res.status(400).json({ error: "userId required" });
-    return;
-  }
+router.delete(
+  "/ban/:userId",
+  createIpRateLimit({ windowMs: 60 * 1_000, max: 30 }),
+  async (req, res, next) => {
+    const actorId = await requireAuthorizedUser(req, res);
+    if (!actorId) return;
+    if (!isConfiguredAdmin(actorId)) {
+      res.status(403).json({ error: "Administrator permission required." });
+      return;
+    }
+    const targetId = req.params["userId"];
+    if (!targetId?.trim()) {
+      res.status(400).json({ error: "userId required" });
+      return;
+    }
 
-  try {
-    await setAccountBan(targetId, false);
-    res.json({ ok: true });
-    void recordModerationAction("restore", actorId, targetId);
-  } catch (error) {
-    next(error);
-  }
-});
+    try {
+      await setAccountBan(targetId, false);
+      res.json({ ok: true });
+      void recordModerationAction("restore", actorId, targetId);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 function allowModerationHistoryLookup(
   userId: string,
