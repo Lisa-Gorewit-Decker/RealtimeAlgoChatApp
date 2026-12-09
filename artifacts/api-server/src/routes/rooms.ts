@@ -22,6 +22,11 @@ const roomsRateLimit = createIpRateLimit({
   windowMs: 60_000,
   maxRequests: 180,
 });
+const roomDocumentRouteRateLimit = createIpRateLimit({
+  scope: "rooms-document-routes",
+  windowMs: 60_000,
+  maxRequests: 120,
+});
 
 interface IssuanceWindow {
   startedAt: number;
@@ -38,11 +43,11 @@ router.get("/", async (req, res) => {
   res.json({ rooms: getRooms() });
 });
 
-router.get("/call", (req, res) => {
+router.get("/call", roomDocumentRouteRateLimit, (req, res) => {
   void renderRoomDocument(req, res, "call");
 });
 
-router.get("/sandbox", (req, res) => {
+router.get("/sandbox", roomDocumentRouteRateLimit, (req, res) => {
   void renderRoomDocument(req, res, "sandbox");
 });
 
