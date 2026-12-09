@@ -43,11 +43,11 @@ router.get("/", async (req, res) => {
   res.json({ rooms: getRooms() });
 });
 
-router.get("/call", (req, res) => {
+router.get("/call", roomsRateLimit, (req, res) => {
   void renderRoomDocument(req, res, "call");
 });
 
-router.get("/sandbox", (req, res) => {
+router.get("/sandbox", roomsRateLimit, (req, res) => {
   void renderRoomDocument(req, res, "sandbox");
 });
 
