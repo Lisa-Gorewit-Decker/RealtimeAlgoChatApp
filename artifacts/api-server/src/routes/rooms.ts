@@ -52,6 +52,11 @@ router.get("/call", roomDocumentRouteRateLimit, (req, res) => {
 });
 
 router.get("/sandbox", roomDocumentRouteRateLimit, (req, res) => {
+router.get("/call", roomsRateLimit, (req, res) => {
+  void renderRoomDocument(req, res, "call");
+});
+
+router.get("/sandbox", roomsRateLimit, (req, res) => {
   void renderRoomDocument(req, res, "sandbox");
 });
 
