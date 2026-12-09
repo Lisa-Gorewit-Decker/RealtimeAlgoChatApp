@@ -25,6 +25,10 @@ const MODERATION_HISTORY_WINDOW_MS = 60 * 1_000;
 const ADMIN_MODERATION_MUTATION_LIMITER = createIpRateLimit({
   windowMs: 60 * 1_000,
   max: 20,
+const MODERATION_DELETE_MESSAGE_LIMITER = createIpRateLimit({
+  windowMs: 60 * 1_000,
+  max: 30,
+});
 const MODERATION_ROOM_BAN_LIMITER = createIpRateLimit({
   windowMs: MODERATION_HISTORY_WINDOW_MS,
   max: 30,
