@@ -271,7 +271,7 @@ router.post("/:roomId/ban", MODERATION_ROOM_BAN_LIMITER, async (req, res, next) 
   }
 });
 
-router.post("/ban", async (req, res, next) => {
+router.post("/ban", MODERATION_ROOM_BAN_LIMITER, async (req, res, next) => {
   const actorId = await requireAuthorizedUser(req, res);
   if (!actorId) return;
   if (!isConfiguredAdmin(actorId)) {
