@@ -38,7 +38,7 @@ const roomDocumentsByIp = new Map<string, IssuanceWindow>();
 
 router.use(roomsRateLimit);
 
-router.get("/", async (req, res) => {
+router.get("/", roomsRateLimit, async (req, res) => {
   if (!(await requireAuthorizedUser(req, res))) return;
   res.json({ rooms: getRooms() });
 });
