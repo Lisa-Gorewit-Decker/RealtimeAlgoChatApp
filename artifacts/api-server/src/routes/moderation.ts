@@ -22,6 +22,10 @@ import { createIpRateLimit } from "../middlewares/rateLimit";
 
 const router = Router();
 const MODERATION_HISTORY_WINDOW_MS = 60 * 1_000;
+const MODERATION_DELETE_MESSAGE_LIMITER = createIpRateLimit({
+  windowMs: 60 * 1_000,
+  max: 30,
+});
 const MODERATION_ROOM_BAN_LIMITER = createIpRateLimit({
   windowMs: MODERATION_HISTORY_WINDOW_MS,
   max: 30,
