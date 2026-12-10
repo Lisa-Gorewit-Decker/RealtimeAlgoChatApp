@@ -38,7 +38,7 @@ function isValidPublicKey(value: unknown): value is string {
   return decoded.length === 32 && decoded.toString("base64") === value;
 }
 
-router.get("/", async (req, res, next) => {
+router.get("/", profileRateLimit, async (req, res, next) => {
   const userId = await requireAuthorizedUser(req, res);
   if (!userId) return;
   // This response contains account-specific data, including the server-owned
