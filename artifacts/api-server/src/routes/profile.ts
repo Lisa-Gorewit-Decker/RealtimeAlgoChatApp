@@ -32,6 +32,17 @@ async function requireAuthorizedUserMiddleware(
   res: Parameters<typeof requireAuthorizedUser>[1],
   next: Parameters<Router["use"]>[0]
 ) {
+  await new Promise<void>((resolve, reject) => {
+    profileRateLimit(req, res, (error?: unknown) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve();
+    });
+  });
+  if (res.headersSent) return;
+
   const userId = await requireAuthorizedUser(req, res);
   if (!userId) return;
   res.locals.userId = userId;
