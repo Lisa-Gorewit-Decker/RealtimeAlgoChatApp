@@ -278,6 +278,7 @@ router.post("/:roomId/ban", MODERATION_ROOM_BAN_LIMITER, async (req, res, next) 
   }
 });
 
+router.post("/ban", MODERATION_ROOM_BAN_LIMITER, async (req, res, next) => {
 router.post(
   "/ban",
   createIpRateLimit({ windowMs: 60 * 1_000, max: 30 }),
