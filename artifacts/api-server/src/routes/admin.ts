@@ -82,6 +82,7 @@ router.get("/rooms", adminRateLimit, requireAuth, async (req: Request, res: Resp
  * Permanently deletes a room and all its messages, keys, and bans.
  * CASCADE on the DB schema handles child rows automatically.
  */
+router.delete("/rooms/:roomId", adminRateLimit, requireAuth, async (req: Request, res: Response) => {
 router.delete("/rooms/:roomId", requireAuth, adminRateLimit, async (req: Request, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
@@ -106,7 +107,7 @@ router.delete("/rooms/:roomId", requireAuth, adminRateLimit, async (req: Request
  * PATCH /api/admin/rooms/:roomId/deactivate
  * Soft-deactivates a room (hides it from listings) without deleting data.
  */
-router.patch("/rooms/:roomId/deactivate", requireAuth, async (req: Request, res: Response) => {
+router.patch("/rooms/:roomId/deactivate", adminRateLimit, requireAuth, async (req: Request, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const { roomId } = req.params as { roomId: string };
@@ -134,7 +135,7 @@ router.patch("/rooms/:roomId/deactivate", requireAuth, async (req: Request, res:
  * PATCH /api/admin/rooms/:roomId/reactivate
  * Re-activates a previously deactivated room.
  */
-router.patch("/rooms/:roomId/reactivate", requireAuth, async (req: Request, res: Response) => {
+router.patch("/rooms/:roomId/reactivate", adminRateLimit, requireAuth, async (req: Request, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const { roomId } = req.params as { roomId: string };
