@@ -19,6 +19,11 @@ const profileRateLimit = createIpRateLimit({
   windowMs: 60_000,
   maxRequests: 120,
 });
+const profileAuthRateLimit = createIpRateLimit({
+  scope: "profile-routes-auth",
+  windowMs: 60_000,
+  maxRequests: 120,
+});
 const profileUpdateRateLimit = createIpRateLimit({
   scope: "profile-routes-update",
   windowMs: 60_000,
@@ -60,7 +65,7 @@ function isValidPublicKey(value: unknown): value is string {
   return decoded.length === 32 && decoded.toString("base64") === value;
 }
 
-router.get("/", profileRateLimit, requireAuthorizedUserMiddleware, async (req, res, next) => {
+router.get("/", profileRateLimit, profileAuthRateLimit, requireAuthorizedUserMiddleware, async (req, res, next) => {
   const userId = res.locals.userId as string;
   // This response contains account-specific data, including the server-owned
   // admin flag and the device public key. It must never be reused as a cached
