@@ -19,8 +19,45 @@ const profileRateLimit = createIpRateLimit({
   windowMs: 60_000,
   maxRequests: 120,
 });
+const profileAuthRateLimit = createIpRateLimit({
+  scope: "profile-routes-auth",
+  windowMs: 60_000,
+  maxRequests: 120,
+});
+const profileUpdateRateLimit = createIpRateLimit({
+  scope: "profile-routes-update",
+  windowMs: 60_000,
+  maxRequests: 120,
+});
+const profilePutRateLimit = createIpRateLimit({
+  scope: "profile-routes-put",
+  windowMs: 60_000,
+  maxRequests: 120,
+});
 
 router.use(profileRateLimit);
+
+async function requireAuthorizedUserMiddleware(
+  req: Parameters<typeof requireAuthorizedUser>[0],
+  res: Parameters<typeof requireAuthorizedUser>[1],
+  next: Parameters<Router["use"]>[0]
+) {
+  await new Promise<void>((resolve, reject) => {
+    profileRateLimit(req, res, (error?: unknown) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve();
+    });
+  });
+  if (res.headersSent) return;
+
+  const userId = await requireAuthorizedUser(req, res);
+  if (!userId) return;
+  res.locals.userId = userId;
+  next();
+}
 
 function isValidPublicKey(value: unknown): value is string {
   if (
@@ -33,9 +70,8 @@ function isValidPublicKey(value: unknown): value is string {
   return decoded.length === 32 && decoded.toString("base64") === value;
 }
 
-router.get("/", async (req, res, next) => {
-  const userId = await requireAuthorizedUser(req, res);
-  if (!userId) return;
+router.get("/", profileRateLimit, profileAuthRateLimit, requireAuthorizedUserMiddleware, async (req, res, next) => {
+  const userId = res.locals.userId as string;
   // This response contains account-specific data, including the server-owned
   // admin flag and the device public key. It must never be reused as a cached
   // response for a later profile load.
@@ -58,7 +94,14 @@ router.get("/", async (req, res, next) => {
   }
 });
 
-router.put("/", async (req, res, next) => {
+router.put(
+  "/",
+  profileRateLimit,
+  profileUpdateRateLimit,
+  requireAuthorizedUserMiddleware,
+  async (req, res, next) => {
+  const userId = res.locals.userId as string;
+router.put("/", profilePutRateLimit, profileUpdateRateLimit, async (req, res, next) => {
   const userId = await requireAuthorizedUser(req, res);
   if (!userId) return;
   res.set("Cache-Control", "no-store");
