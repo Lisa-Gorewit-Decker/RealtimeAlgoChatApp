@@ -82,7 +82,7 @@ router.get("/rooms", adminRateLimit, requireAuth, async (req: Request, res: Resp
  * Permanently deletes a room and all its messages, keys, and bans.
  * CASCADE on the DB schema handles child rows automatically.
  */
-router.delete("/rooms/:roomId", requireAuth, async (req: Request, res: Response) => {
+router.delete("/rooms/:roomId", requireAuth, adminRateLimit, async (req: Request, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const { roomId } = req.params as { roomId: string };
