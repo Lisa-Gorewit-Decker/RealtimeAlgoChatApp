@@ -108,7 +108,7 @@ router.delete("/rooms/:roomId", adminRateLimit, requireAuth, async (req: Request
  * PATCH /api/admin/rooms/:roomId/deactivate
  * Soft-deactivates a room (hides it from listings) without deleting data.
  */
-router.patch("/rooms/:roomId/deactivate", requireAuth, adminRateLimit, async (req: Request, res: Response) => {
+router.patch("/rooms/:roomId/deactivate", adminRateLimit, requireAuth, async (req: Request, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const { roomId } = req.params as { roomId: string };
