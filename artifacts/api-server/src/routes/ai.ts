@@ -16,8 +16,6 @@ const aiRateLimit = createIpRateLimit({
   maxRequests: 20,
 });
 
-router.use(aiRateLimit);
-
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
