@@ -136,7 +136,7 @@ router.patch("/rooms/:roomId/deactivate", requireAuth, async (req: Request, res:
  * PATCH /api/admin/rooms/:roomId/reactivate
  * Re-activates a previously deactivated room.
  */
-router.patch("/rooms/:roomId/reactivate", requireAuth, async (req: Request, res: Response) => {
+router.patch("/rooms/:roomId/reactivate", adminRateLimit, requireAuth, async (req: Request, res: Response) => {
   if (!requireAdmin(req, res)) return;
 
   const { roomId } = req.params as { roomId: string };
