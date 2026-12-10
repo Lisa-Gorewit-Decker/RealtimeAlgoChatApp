@@ -27,6 +27,17 @@ const profileUpdateRateLimit = createIpRateLimit({
 
 router.use(profileRateLimit);
 
+async function requireAuthorizedUserMiddleware(
+  req: Parameters<typeof requireAuthorizedUser>[0],
+  res: Parameters<typeof requireAuthorizedUser>[1],
+  next: Parameters<Router["use"]>[0]
+) {
+  const userId = await requireAuthorizedUser(req, res);
+  if (!userId) return;
+  res.locals.userId = userId;
+  next();
+}
+
 function isValidPublicKey(value: unknown): value is string {
   if (
     typeof value !== "string" ||
@@ -38,9 +49,8 @@ function isValidPublicKey(value: unknown): value is string {
   return decoded.length === 32 && decoded.toString("base64") === value;
 }
 
-router.get("/", profileRateLimit, async (req, res, next) => {
-  const userId = await requireAuthorizedUser(req, res);
-  if (!userId) return;
+router.get("/", profileRateLimit, requireAuthorizedUserMiddleware, async (req, res, next) => {
+  const userId = res.locals.userId as string;
   // This response contains account-specific data, including the server-owned
   // admin flag and the device public key. It must never be reused as a cached
   // response for a later profile load.
@@ -63,9 +73,13 @@ router.get("/", profileRateLimit, async (req, res, next) => {
   }
 });
 
-router.put("/", profileRateLimit, profileUpdateRateLimit, async (req, res, next) => {
-  const userId = await requireAuthorizedUser(req, res);
-  if (!userId) return;
+router.put(
+  "/",
+  profileRateLimit,
+  profileUpdateRateLimit,
+  requireAuthorizedUserMiddleware,
+  async (req, res, next) => {
+  const userId = res.locals.userId as string;
   res.set("Cache-Control", "no-store");
   const body =
     req.body !== null && typeof req.body === "object" && !Array.isArray(req.body)
