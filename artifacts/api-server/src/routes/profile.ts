@@ -63,7 +63,7 @@ router.get("/", profileRateLimit, async (req, res, next) => {
   }
 });
 
-router.put("/", profileUpdateRateLimit, async (req, res, next) => {
+router.put("/", profileRateLimit, profileUpdateRateLimit, async (req, res, next) => {
   const userId = await requireAuthorizedUser(req, res);
   if (!userId) return;
   res.set("Cache-Control", "no-store");
