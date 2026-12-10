@@ -16,8 +16,6 @@ const aiRateLimit = createIpRateLimit({
   maxRequests: 20,
 });
 
-router.use(aiRateLimit);
-
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
@@ -34,7 +32,7 @@ Guidelines:
 - Keep responses focused and actionable — avoid unnecessary preamble.`;
 
 // POST /api/ai/code-assist
-router.post("/code-assist", requireAuth, async (req: Request, res: Response) => {
+router.post("/code-assist", aiRateLimit, requireAuth, async (req: Request, res: Response) => {
   const { messages } = req.body as { messages?: unknown };
 
   if (!Array.isArray(messages) || messages.length === 0) {

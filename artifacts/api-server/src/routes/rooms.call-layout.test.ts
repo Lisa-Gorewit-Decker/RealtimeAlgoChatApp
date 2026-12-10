@@ -14,7 +14,7 @@ const stripScripts = (input: string): string => {
   let previous: string;
   do {
     previous = sanitized;
-    sanitized = sanitized.replace(/<script[\s\S]*?<\/script>/g, "");
+    sanitized = sanitized.replace(/<script\b[\s\S]*?<\/script(?:\s+[^>]*)?\s*>/gi, "");
   } while (sanitized !== previous);
   return sanitized;
 };

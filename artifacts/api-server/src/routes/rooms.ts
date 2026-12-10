@@ -22,6 +22,15 @@ const roomsRateLimit = createIpRateLimit({
   windowMs: 60_000,
   maxRequests: 180,
 });
+const roomDocumentRouteRateLimit = createIpRateLimit({
+  scope: "rooms-document-routes",
+  windowMs: 60_000,
+  maxRequests: 120,
+const roomKeyEnvelopeRateLimit = createIpRateLimit({
+  scope: "rooms-key-envelope",
+  windowMs: 60_000,
+  maxRequests: 60,
+});
 
 interface IssuanceWindow {
   startedAt: number;
@@ -33,20 +42,25 @@ const roomDocumentsByIp = new Map<string, IssuanceWindow>();
 
 router.use(roomsRateLimit);
 
-router.get("/", async (req, res) => {
+router.get("/", roomsRateLimit, async (req, res) => {
   if (!(await requireAuthorizedUser(req, res))) return;
   res.json({ rooms: getRooms() });
 });
 
-router.get("/call", (req, res) => {
+router.get("/call", roomDocumentRouteRateLimit, (req, res) => {
   void renderRoomDocument(req, res, "call");
 });
 
-router.get("/sandbox", (req, res) => {
+router.get("/sandbox", roomDocumentRouteRateLimit, (req, res) => {
+router.get("/call", roomsRateLimit, (req, res) => {
+  void renderRoomDocument(req, res, "call");
+});
+
+router.get("/sandbox", roomsRateLimit, (req, res) => {
   void renderRoomDocument(req, res, "sandbox");
 });
 
-router.get("/:roomId/key-envelope", async (req, res, next) => {
+router.get("/:roomId/key-envelope", roomKeyEnvelopeRateLimit, async (req, res, next) => {
   const userId = await requireAuthorizedUser(req, res);
   if (!userId) return;
   const roomId = getRoomId(req.params["roomId"]);
