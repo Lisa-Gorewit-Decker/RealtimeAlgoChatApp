@@ -24,6 +24,11 @@ const profileUpdateRateLimit = createIpRateLimit({
   windowMs: 60_000,
   maxRequests: 120,
 });
+const profilePutRateLimit = createIpRateLimit({
+  scope: "profile-routes-put",
+  windowMs: 60_000,
+  maxRequests: 120,
+});
 
 router.use(profileRateLimit);
 
@@ -63,7 +68,7 @@ router.get("/", profileRateLimit, async (req, res, next) => {
   }
 });
 
-router.put("/", profileRateLimit, profileUpdateRateLimit, async (req, res, next) => {
+router.put("/", profilePutRateLimit, profileUpdateRateLimit, async (req, res, next) => {
   const userId = await requireAuthorizedUser(req, res);
   if (!userId) return;
   res.set("Cache-Control", "no-store");
