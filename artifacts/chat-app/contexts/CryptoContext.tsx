@@ -57,11 +57,76 @@ async function getStored(key: string) {
     ? globalThis.localStorage?.getItem(key) ?? null
     : SecureStore.getItemAsync(toSecureStoreKey(key));
 }
+const WEB_STORAGE_PREFIX = "enc:v1:";
+const WEB_STORAGE_KEY_MATERIAL = "devstudio_web_storage_key_v1";
+
+function getWebCrypto(): Crypto {
+  const webCrypto = globalThis.crypto;
+  if (!webCrypto?.subtle) {
+    throw new Error("Web Crypto API is unavailable.");
+  }
+  return webCrypto;
+}
+
+async function getWebStorageKey(): Promise<CryptoKey> {
+  const webCrypto = getWebCrypto();
+  const storage = globalThis.localStorage;
+  if (!storage) throw new Error("Browser storage is unavailable.");
+  const existing = storage.getItem(WEB_STORAGE_KEY_MATERIAL);
+  if (existing) {
+    const raw = decodeBase64(existing);
+    return webCrypto.subtle.importKey("raw", raw, "AES-GCM", false, [
+      "encrypt",
+      "decrypt",
+    ]);
+  }
+  const raw = new Uint8Array(32);
+  webCrypto.getRandomValues(raw);
+  storage.setItem(WEB_STORAGE_KEY_MATERIAL, encodeBase64(raw));
+  return webCrypto.subtle.importKey("raw", raw, "AES-GCM", false, [
+    "encrypt",
+    "decrypt",
+  ]);
+}
+
+async function encryptForWebStorage(plainText: string): Promise<string> {
+  const webCrypto = getWebCrypto();
+  const key = await getWebStorageKey();
+  const iv = new Uint8Array(12);
+  webCrypto.getRandomValues(iv);
+  const payload = new TextEncoder().encode(plainText);
+  const cipherBuffer = await webCrypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    payload,
+  );
+  const cipherBytes = new Uint8Array(cipherBuffer);
+  return `${WEB_STORAGE_PREFIX}${encodeBase64(iv)}:${encodeBase64(cipherBytes)}`;
+}
+
+async function decryptFromWebStorage(stored: string): Promise<string> {
+  if (!stored.startsWith(WEB_STORAGE_PREFIX)) return stored;
+  const remainder = stored.slice(WEB_STORAGE_PREFIX.length);
+  const separator = remainder.indexOf(":");
+  if (separator <= 0) throw new Error("Invalid encrypted storage payload.");
+  const ivB64 = remainder.slice(0, separator);
+  const cipherB64 = remainder.slice(separator + 1);
+  const iv = decodeBase64(ivB64);
+  const cipher = decodeBase64(cipherB64);
+  const key = await getWebStorageKey();
+  const plainBuffer = await getWebCrypto().subtle.decrypt(
+    { name: "AES-GCM", iv },
+    key,
+    cipher,
+  );
+  return new TextDecoder().decode(plainBuffer);
+}
+
 async function setStored(key: string, value: string) {
   if (Platform.OS === "web") {
     const storage = globalThis.localStorage;
     if (!storage) throw new Error("Browser storage is unavailable.");
-    storage.setItem(key, value);
+    storage.setItem(key, await encryptForWebStorage(value));
   } else {
     await SecureStore.setItemAsync(toSecureStoreKey(key), value);
   }
