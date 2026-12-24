@@ -101,9 +101,26 @@ esac
 make_utilities() {
   local directory="$1" command
   mkdir -p "$directory"
-  for command in uname sed head tail tr date cat mkdir mktemp rm id sort grep find sha256sum sleep; do
+  for command in uname sed head tail tr date cat mkdir mktemp rm id sort grep find sleep; do
     ln -s "$(command -v "$command")" "$directory/$command"
   done
+  if command -v shasum >/dev/null 2>&1; then
+    ln -s "$(command -v shasum)" "$directory/shasum"
+  elif command -v sha256sum >/dev/null 2>&1; then
+    ln -s "$(command -v sha256sum)" "$directory/sha256sum"
+  else
+    fail "a SHA-256 utility is required to exercise runner archive verification"
+  fi
+  rm "$directory/uname"
+  cat >"$directory/uname" <<EOF
+#!${BASH_BIN}
+case "\${1:-}" in
+  -s) printf 'Linux\\n' ;;
+  -m) printf '%s\\n' "$expected_arch" ;;
+  *) exit 1 ;;
+esac
+EOF
+  chmod +x "$directory/uname"
 }
 
 # make_download_stubs <directory>: curl writes a fixed payload to --output and
@@ -155,7 +172,7 @@ make_registered_runner_root() {
 make_toolchain_stubs() {
   local directory="$1" java_version="$2"
   mkdir -p "$directory"
-  printf '#!%s\nprintf "v24.13.0\\n"\n' "$BASH_BIN" >"$directory/node"
+  printf '#!%s\nprintf "v26.6.12\\n"\n' "$BASH_BIN" >"$directory/node"
   printf '#!%s\nprintf "%s\\n"\n' "$BASH_BIN" "$expected_pnpm" >"$directory/pnpm"
   printf '#!%s\nprintf "1.41.0\\n"\n' "$BASH_BIN" >"$directory/maestro"
   printf '#!%s\necho '"'"'openjdk version "%s"'"'"' >&2\n' "$BASH_BIN" "$java_version" >"$directory/java"
@@ -258,7 +275,7 @@ assert_contains "$bare_output" "--name ios-release-mac"
 assert_contains "$bare_output" "--replace"
 assert_contains "$bare_output" "./svc.sh install && ./svc.sh start"
 assert_contains "$bare_output" "/.maestro/bin"
-assert_contains "$bare_output" "brew install node@24"
+assert_contains "$bare_output" "brew install node"
 assert_contains "$bare_output" "corepack prepare pnpm@${expected_pnpm} --activate"
 assert_contains "$bare_output" "brew install openjdk@17"
 assert_contains "$bare_output" "https://get.maestro.mobile.dev"
@@ -266,7 +283,7 @@ assert_contains "$bare_output" "pnpm dlx playwright@${expected_playwright} insta
 assert_contains "$bare_output" "xcrun simctl bootstatus"
 assert_contains "$bare_output" "| Xcode with simctl | SKIPPED |"
 assert_contains "$bare_output" "| Booted iPhone SE (3rd generation) | SKIPPED |"
-assert_contains "$bare_output" "| Node.js 24 | MISSING |"
+assert_contains "$bare_output" "| Node.js 26 | MISSING |"
 assert_contains "$bare_output" "| pnpm ${expected_pnpm} | MISSING |"
 assert_contains "$bare_output" "| Java 17 or newer | MISSING |"
 assert_contains "$bare_output" "| Maestro | MISSING |"
@@ -302,12 +319,12 @@ toolchain_output="$(
     -- --dry-run
 )"
 
-assert_contains "$toolchain_output" "| Node.js 24 | READY | v24.13.0"
+assert_contains "$toolchain_output" "| Node.js 26 | READY | v26.6.12"
 assert_contains "$toolchain_output" "| pnpm ${expected_pnpm} | READY |"
 assert_contains "$toolchain_output" "| Java 17 or newer | READY | Java 17"
 assert_contains "$toolchain_output" "| Maestro | READY | 1.41.0"
 assert_contains "$toolchain_output" "| Playwright Chromium | READY |"
-assert_not_contains "$toolchain_output" "brew install node@24"
+assert_not_contains "$toolchain_output" "brew install node"
 assert_not_contains "$toolchain_output" "corepack prepare"
 assert_not_contains "$toolchain_output" "brew install openjdk@17"
 assert_not_contains "$toolchain_output" "install Maestro"
@@ -370,6 +387,28 @@ run_sourced() {
   printf '%s: PASS\n' "$name" >&2
   printf '%s\n' "$output"
 }
+
+# A matching Node from Homebrew's unversioned formula is accepted when the
+# versioned node@26 keg is unavailable; a different major is rejected.
+node_formula_prefix="$test_root/homebrew-node"
+mkdir -p "$node_formula_prefix/opt/node/bin"
+printf '#!%s\nprintf "v26.6.12\\n"\n' "$BASH_BIN" >"$node_formula_prefix/opt/node/bin/node"
+chmod +x "$node_formula_prefix/opt/node/bin/node"
+node_formula_output="$(
+  run_sourced homebrew-node-formula-fallback 0 "$utilities" "$test_root/home-node-formula" \
+    TEST_BREW_PREFIX="$node_formula_prefix" \
+    -- 'BREW_PREFIX="$TEST_BREW_PREFIX"; check_node'
+)"
+assert_contains "$node_formula_output" "[READY] Node.js 26: v26.6.12 (${node_formula_prefix}/opt/node/bin/node)"
+
+printf '#!%s\nprintf "v25.9.0\\n"\n' "$BASH_BIN" >"$node_formula_prefix/opt/node/bin/node"
+chmod +x "$node_formula_prefix/opt/node/bin/node"
+node_formula_wrong_major_output="$(
+  run_sourced homebrew-node-formula-rejects-wrong-major 0 "$utilities" "$test_root/home-node-formula-wrong" \
+    TEST_BREW_PREFIX="$node_formula_prefix" \
+    -- 'BREW_PREFIX="$TEST_BREW_PREFIX"; check_node'
+)"
+assert_contains "$node_formula_wrong_major_output" "[MISSING] Node.js 26: found v25.9.0; expected v26.x"
 
 # make_svc_stub <runner root> [state]: svc.sh records every call in SVC_LOG
 # and keeps a small state so status answers like the real script (not
@@ -742,7 +781,11 @@ bootstrap gui/$(id -u) ${macos_agent_plist}" ]] || fail "launchctl must bootout 
 
 download_stubs="$test_root/download-stubs"
 make_download_stubs "$download_stubs"
-payload_sha256="$(printf '%s\n' "$download_payload" | sha256sum | sed 's/ .*//')"
+if command -v shasum >/dev/null 2>&1; then
+  payload_sha256="$(printf '%s\n' "$download_payload" | shasum -a 256 | awk '{ print $1 }')"
+else
+  payload_sha256="$(printf '%s\n' "$download_payload" | sha256sum | awk '{ print $1 }')"
+fi
 install_snippet='RUNNER_SHA256="$EXPECTED_SHA256"; install_runner_package "https://example.invalid/actions-runner-osx-x64-test.tar.gz"'
 
 mismatch_tar_log="$test_root/tar-mismatch.log"

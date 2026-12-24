@@ -43,7 +43,7 @@ RUNNER_SHA256_OSX_X64="d383f505d7ed041b1873ab68c35dd766fc093f2252330f95bb427be8f
 
 # Toolchain the workflow's iOS job expects on the host.
 PNPM_VERSION="10.26.1"
-NODE_MAJOR_VERSION="24"
+NODE_MAJOR_VERSION="26"
 JAVA_MINIMUM_MAJOR="17"
 
 # Runner identity. The labels must match the native-ios job's runs-on list.
@@ -351,7 +351,7 @@ attempt_brew_install() {
 
 check_node() {
   step "Node.js ${NODE_MAJOR_VERSION}"
-  local node_bin="" version=""
+  local node_bin="" version="" candidate=""
   if have node; then
     version="$(node --version 2>/dev/null || true)"
     if [[ "$version" == "v${NODE_MAJOR_VERSION}."* ]]; then
@@ -360,20 +360,34 @@ check_node() {
   fi
   if [[ -z "$node_bin" ]]; then
     local keg="${BREW_PREFIX:+$BREW_PREFIX/opt/node@${NODE_MAJOR_VERSION}}"
+    if [[ -n "$keg" && -x "$keg/bin/node" ]]; then
+      candidate="$keg/bin/node"
+      version="$("$candidate" --version 2>/dev/null || true)"
+      if [[ "$version" == "v${NODE_MAJOR_VERSION}."* ]]; then
+        export PATH="$keg/bin:$PATH"
+        node_bin="$candidate"
+      fi
+    fi
+  fi
+  if [[ -z "$node_bin" ]]; then
+    local keg="${BREW_PREFIX:+$BREW_PREFIX/opt/node}"
     if [[ -z "$keg" || ! -x "$keg/bin/node" ]]; then
-      attempt_brew_install "node@${NODE_MAJOR_VERSION}" || true
+      attempt_brew_install "node" || true
     fi
     if [[ -n "$keg" && -x "$keg/bin/node" ]]; then
-      export PATH="$keg/bin:$PATH"
-      node_bin="$keg/bin/node"
-      version="$("$node_bin" --version 2>/dev/null || true)"
+      candidate="$keg/bin/node"
+      version="$("$candidate" --version 2>/dev/null || true)"
+      if [[ "$version" == "v${NODE_MAJOR_VERSION}."* ]]; then
+        export PATH="$keg/bin:$PATH"
+        node_bin="$candidate"
+      fi
     fi
   fi
   if [[ -n "$node_bin" ]]; then
     NODE_BIN_DIR="${node_bin%/*}"
     record "Node.js ${NODE_MAJOR_VERSION}" READY "${version} (${node_bin})"
   else
-    record "Node.js ${NODE_MAJOR_VERSION}" MISSING "found ${version:-none}; expected v${NODE_MAJOR_VERSION}.x (brew install node@${NODE_MAJOR_VERSION})"
+    record "Node.js ${NODE_MAJOR_VERSION}" MISSING "found ${version:-none}; expected v${NODE_MAJOR_VERSION}.x (brew install node)"
   fi
 }
 

@@ -26,6 +26,7 @@ const roomDocumentRouteRateLimit = createIpRateLimit({
   scope: "rooms-document-routes",
   windowMs: 60_000,
   maxRequests: 120,
+});
 const roomKeyEnvelopeRateLimit = createIpRateLimit({
   scope: "rooms-key-envelope",
   windowMs: 60_000,
@@ -48,11 +49,6 @@ router.get("/", roomsRateLimit, async (req, res) => {
 });
 
 router.get("/call", roomDocumentRouteRateLimit, (req, res) => {
-  void renderRoomDocument(req, res, "call");
-});
-
-router.get("/sandbox", roomDocumentRouteRateLimit, (req, res) => {
-router.get("/call", roomsRateLimit, (req, res) => {
   void renderRoomDocument(req, res, "call");
 });
 

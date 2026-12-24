@@ -321,7 +321,7 @@ The dry run prints each install, download, registration, and service command
 without changing anything; it also works on Linux, where the macOS-only checks
 are reported as `SKIPPED`. The real run:
 
-- installs Homebrew, `node@24`, `openjdk@17`, pnpm 10.26.1 through corepack,
+- installs Homebrew, `node` (verified as Node.js 26), `openjdk@17`, pnpm 10.26.1 through corepack,
   Maestro, and Playwright Chromium when they are missing;
 - creates the iPhone SE (3rd generation) simulator when it does not exist,
   boots it, and writes a second launch agent that boots it again at every

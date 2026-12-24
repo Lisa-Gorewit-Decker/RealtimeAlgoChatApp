@@ -332,8 +332,8 @@ describe("CryptoProvider", () => {
     secondView.unmount();
   });
 
-  // On web the device identity lives in localStorage so that it survives a
-  // page reload. Session-only keys were tried once and made every refresh
+  // On web the encrypted device identity lives in localStorage so that it
+  // survives a page reload. Session-only keys were tried once and made every refresh
   // register a new key, which forced a reset that superseded the account's
   // phones (see the storage helpers in contexts/CryptoContext.tsx). A reload
   // is simulated by remounting the provider against the same storage.
@@ -359,7 +359,34 @@ describe("CryptoProvider", () => {
       expect(firstPublicKey).toBeTruthy();
       const saved = browserStorage.getItem(webDeviceKeyStorageKey);
       expect(saved).toBeTruthy();
-      expect(JSON.parse(saved!)).toEqual({
+      expect(saved).toMatch(/^enc:v1:[^:]+:[^:]+$/);
+      expect(saved).not.toContain("secretKey");
+      const encryptedParts = saved!.match(/^enc:v1:([^:]+):([^:]+)$/);
+      expect(encryptedParts).not.toBeNull();
+
+      const keyMaterial = browserStorage.getItem("devstudio_web_storage_key_v1");
+      expect(keyMaterial).toBeTruthy();
+      const toArrayBuffer = (bytes: Uint8Array): ArrayBuffer => {
+        const buffer = new ArrayBuffer(bytes.byteLength);
+        new Uint8Array(buffer).set(bytes);
+        return buffer;
+      };
+      const webStorageKey = await globalThis.crypto.subtle.importKey(
+        "raw",
+        toArrayBuffer(decodeBase64(keyMaterial!)),
+        "AES-GCM",
+        false,
+        ["decrypt"],
+      );
+      const decrypted = await globalThis.crypto.subtle.decrypt(
+        {
+          name: "AES-GCM",
+          iv: toArrayBuffer(decodeBase64(encryptedParts![1])),
+        },
+        webStorageKey,
+        toArrayBuffer(decodeBase64(encryptedParts![2])),
+      );
+      expect(JSON.parse(new TextDecoder().decode(decrypted))).toEqual({
         secretKey: expect.any(String),
         registrationVersion: 1,
       });

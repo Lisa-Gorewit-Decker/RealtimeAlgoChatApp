@@ -87,7 +87,7 @@ defaults:
 env:
   # Keep every release job on the same concrete Node.js line and let the guard
   # plus contract tests catch any drift from package.json engines.node.
-  RELEASE_NODE_VERSION: 24
+  RELEASE_NODE_VERSION: 26
   PNPM_VERSION: 10.26.1
   EAS_CLI_VERSION: 23.2.0
   NATIVE_SMOKE_IOS_BUILD_ID: ${{ inputs.native_smoke_ios_build_id || vars.NATIVE_SMOKE_IOS_BUILD_ID }}

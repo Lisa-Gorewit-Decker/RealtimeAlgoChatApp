@@ -493,8 +493,8 @@ test("out-of-range mobile release Node diagnostics identify every job and versio
   const fixture = structuredClone(workflow);
   const nodeRange = rootPackage.engines.node;
   const mismatches = [
-    ["native-ios", "23"],
-    ["native-android", "22"],
+    ["native-ios", "25"],
+    ["native-android", "24"],
   ];
   for (const [jobId, configuredVersion] of mismatches) {
     const setupNodeStep = fixture.jobs[jobId].steps.find((step) =>
@@ -535,7 +535,7 @@ test("malformed mobile release Node versions identify the affected job and requi
   const fixture = structuredClone(workflow);
   const nodeRange = rootPackage.engines.node;
   const malformedValues = [
-    ["native-ios", "24."],
+    ["native-ios", "26."],
     ["native-android", "lts"],
   ];
 
@@ -616,7 +616,7 @@ test("combined mobile release Node diagnostics report every affected job and cor
   const malformedJobId = "native-android";
   const malformedVersion = "lts";
   const outOfRangeJobId = "idle-profile-registration";
-  const outOfRangeVersion = "23";
+  const outOfRangeVersion = "25";
 
   const missingSetupNodeStep = fixture.jobs[missingJobId].steps.find((step) =>
     String(step.uses ?? "").startsWith("actions/setup-node@"),
@@ -770,7 +770,7 @@ test("workflow hardening pins actions, runs for every pull request, and bounds d
   );
   assert.equal(
     workflow.env?.RELEASE_NODE_VERSION,
-    24,
+    26,
     "release workflow must centralize its concrete Node version",
   );
 
