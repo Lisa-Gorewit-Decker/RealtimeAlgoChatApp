@@ -174,8 +174,30 @@ jobs:
           os.replace(temp_output_path, "results.sarif")
           PY
 
+      - name: Check SARIF contains scan results
+        id: sarif-check
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          with Path("results.sarif").open(encoding="utf-8") as sarif_file:
+            sarif = json.load(sarif_file)
+
+          runs = sarif.get("runs") if isinstance(sarif, dict) else None
+          has_runs = isinstance(runs, list) and len(runs) > 0
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output_file:
+            output_file.write(f"has_runs={str(has_runs).lower()}\n")
+          PY
+
+      - name: Warn when SARIF has no scan results
+        if: steps.sarif-check.outputs.has_runs != 'true'
+        run: echo "::warning::Codacy produced no SARIF runs; verify that the CODACY_PROJECT_TOKEN secret is configured."
+
       # Upload the SARIF file generated in the previous step
       - name: Upload SARIF results file
-        uses: github/codeql-action/upload-sarif@6f5948dfacef28e207b48d0905cf90c03365536d
+        if: steps.sarif-check.outputs.has_runs == 'true'
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           sarif_file: results.sarif
