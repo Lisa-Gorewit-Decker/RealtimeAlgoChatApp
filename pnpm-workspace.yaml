@@ -201,7 +201,7 @@ overrides:
   "@xmldom/xmldom@0.8.13": "0.8.15"
   "@xmldom/xmldom@0.9.10": "0.9.12"
   socket.io-parser: "4.2.7"
-  undici: "6.28.0"
+  undici: "8.14.1"
   "nanoid@<4.0.0": "3.3.18"
   uuid: "11.1.1"
   # The upstream image-size package has no published fix for its parser loops.
