@@ -15,8 +15,16 @@ const workflowPath = path.join(
 );
 const workflow = YAML.parse(readFileSync(workflowPath, "utf8"));
 const workflowText = readFileSync(workflowPath, "utf8");
+const realPlatformWorkflowPath = path.join(
+  workspaceRoot,
+  ".github/workflows/preview-startup-real-platform.yml",
+);
+const realPlatformWorkflow = YAML.parse(
+  readFileSync(realPlatformWorkflowPath, "utf8"),
+);
+const realPlatformWorkflowText = readFileSync(realPlatformWorkflowPath, "utf8");
 
-test("hosted preview startup summary regression checks the reviewed revision", () => {
+test("hosted preview startup summary regression checks the trusted workflow revision", () => {
   assert.deepEqual(Object.keys(workflow.on), [
     "pull_request",
     "workflow_dispatch",
@@ -31,8 +39,7 @@ test("hosted preview startup summary regression checks the reviewed revision", (
     "artifacts/chat-app/scripts/validate-preview-startup.mjs",
     "artifacts/chat-app/scripts/validate-preview-startup-runtime-diagnostic.test.mjs",
   ]);
-  assert.equal(workflow.on.workflow_dispatch.inputs.reviewed_ref.required, true);
-  assert.equal(workflow.on.workflow_dispatch.inputs.reviewed_ref.type, "string");
+  assert.equal(workflow.on.workflow_dispatch, null);
   assert.deepEqual(workflow.permissions, { contents: "read" });
 
   const jobs = Object.entries(workflow.jobs);
@@ -44,16 +51,12 @@ test("hosted preview startup summary regression checks the reviewed revision", (
   assert.equal(job["runs-on"], "ubuntu-latest");
   assert.equal(job.steps.length, 2);
   assert.equal(job.steps[0].uses, "actions/checkout@v4");
-  assert.equal(
-    job.steps[0].with.ref,
-    "${{ github.event.pull_request.head.sha || inputs.reviewed_ref }}",
-  );
+  assert.equal(job.steps[0].with.ref, undefined);
   assert.equal(job.steps[0].with["persist-credentials"], false);
 
   const verification = job.steps[1].run;
   assert.deepEqual(job.steps[1].env, {
-    REVIEWED_REF:
-      "${{ github.event.pull_request.head.sha || inputs.reviewed_ref }}",
+    REVIEWED_REF: "${{ github.ref }}",
   });
   assert.match(
     verification,
@@ -83,6 +86,15 @@ test("hosted preview startup summary regression checks the reviewed revision", (
   assert.match(verification, /"\$GITHUB_STEP_SUMMARY"/);
   assert.doesNotMatch(workflowText, /\$\{\{\s*secrets\./);
   assert.doesNotMatch(workflowText, /EAS_TOKEN|CLERK_SECRET_KEY|DATABASE_URL/);
+  assert.doesNotMatch(workflowText, /reviewed_ref|pull_request\.head/);
+});
+
+test("real platform preview startup checks only the trusted workflow revision", () => {
+  assert.equal(realPlatformWorkflow.on.workflow_dispatch, null);
+  const job = realPlatformWorkflow.jobs["verify-real-launcher"];
+  assert.equal(job.steps[0].uses, "actions/checkout@v4");
+  assert.equal(job.steps[0].with.ref, undefined);
+  assert.doesNotMatch(realPlatformWorkflowText, /reviewed_ref|pull_request\.head/);
 });
 
 test("hosted preview startup summary regression is a read-only Linux check", () => {
