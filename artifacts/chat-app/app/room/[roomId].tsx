@@ -28,6 +28,7 @@ import { useSocket } from "@/contexts/SocketContext";
 import { ScaledText as Text } from "@/components/ScaledText";
 import { ScaledTextInput } from "@/components/ScaledTextInput";
 import { useColors } from "@/hooks/useColors";
+import { apiBaseUrl } from "@/lib/apiBase";
 import { Sentry } from "@/lib/sentry";
 import { textLengthBucket, trackEvent } from "@/utils/analytics";
 
@@ -70,11 +71,6 @@ function appendMessageById(messages: Message[], message: Message): Message[] {
   return messages.some((existing) => existing.id === message.id)
     ? messages
     : [...messages, message];
-}
-
-function apiBaseUrl(): string {
-  const domain = process.env["EXPO_PUBLIC_DOMAIN"];
-  return domain ? `https://${domain}` : "http://localhost:5000";
 }
 
 export default function RoomScreen() {

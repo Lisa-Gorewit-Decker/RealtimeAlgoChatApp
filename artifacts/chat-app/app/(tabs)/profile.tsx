@@ -23,6 +23,7 @@ import { ScaledTextInput as TextInput } from "@/components/ScaledTextInput";
 import { useColors } from "@/hooks/useColors";
 import { useTabBarContentInset } from "@/hooks/useTabBarContentInset";
 import { getBuildIdentity } from "@/lib/buildIdentity";
+import { apiBaseUrl } from "@/lib/apiBase";
 import { trackEvent } from "@/utils/analytics";
 
 type ModerationFeedback = {
@@ -50,11 +51,6 @@ type ModerationHistoryEntry = {
   messageId: string | null;
   createdAt: string;
 };
-
-function apiBaseUrl(): string {
-  const domain = process.env["EXPO_PUBLIC_DOMAIN"];
-  return domain ? `https://${domain}` : "http://localhost:5000";
-}
 
 export default function ProfileScreen() {
   const buildIdentity = getBuildIdentity();

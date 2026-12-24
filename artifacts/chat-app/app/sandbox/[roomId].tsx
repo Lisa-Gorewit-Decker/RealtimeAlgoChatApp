@@ -14,6 +14,7 @@ import { useCrypto } from "@/contexts/CryptoContext";
 import { encodeBase64 } from "tweetnacl-util";
 import { ScaledText as Text } from "@/components/ScaledText";
 import { useColors } from "@/hooks/useColors";
+import { apiBaseUrl, isAllowedWebViewNavigation } from "@/lib/apiBase";
 
 export function prepareWebSandboxHtml(
   html: string,
@@ -67,8 +68,8 @@ export default function SandboxScreen() {
   const [roomKeyB64, setRoomKeyB64] = useState<string | null>(null);
   const roomKeyPersistenceFailure = roomKeyPersistenceFailures.get(roomId);
 
-  const domain = process.env["EXPO_PUBLIC_DOMAIN"];
-  const base = domain ? `https://${domain}` : "http://localhost:5000";
+  const base = apiBaseUrl();
+  const apiOrigin = new URL(base).origin;
   const url = `${base}/api/rooms/sandbox?roomId=${encodeURIComponent(roomId)}${
     params.roomName ? `&roomName=${encodeURIComponent(params.roomName)}` : ""
   }`;
@@ -247,6 +248,14 @@ export default function SandboxScreen() {
               Authorization: `Bearer ${token}`,
             },
           }}
+          originWhitelist={[apiOrigin]}
+          onShouldStartLoadWithRequest={(request) =>
+            isAllowedWebViewNavigation(
+              request.url,
+              apiOrigin,
+              (request as typeof request & { isTopFrame?: boolean }).isTopFrame !== false,
+            )
+          }
           style={styles.webview}
           javaScriptEnabled
           domStorageEnabled

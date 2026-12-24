@@ -19,6 +19,7 @@ import { useApp } from "@/contexts/AppContext";
 import { ScaledText as Text } from "@/components/ScaledText";
 import { useColors } from "@/hooks/useColors";
 import { useTabBarContentInset } from "@/hooks/useTabBarContentInset";
+import { apiBaseUrl } from "@/lib/apiBase";
 
 interface Room {
   id: string;
@@ -45,8 +46,7 @@ export default function ChatsScreen() {
 
   const fetchRooms = useCallback(async () => {
     try {
-      const domain = process.env["EXPO_PUBLIC_DOMAIN"];
-      const base = domain ? `https://${domain}` : "http://localhost:5000";
+      const base = apiBaseUrl();
       const token = await getTokenRef.current();
       if (!token) return;
       const res = await fetch(`${base}/api/rooms`, {

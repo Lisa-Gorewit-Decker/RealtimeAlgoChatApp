@@ -22,6 +22,7 @@ let mockDeviceKeyWriteFailure = false;
 let mockRoomKeyWriteRelease: (() => void) | null = null;
 let mockAuthUserId: string | null = "crypto-test-user";
 let mockGetToken: (() => Promise<string | null>) | null = null;
+let mockWebStorageKey: CryptoKey | null = null;
 
 // Storage keys as the native keychain/keystore receives them.
 // Prefixed with "mock" so the hoisted jest.mock factory below may reference it.
@@ -125,6 +126,35 @@ jest.mock("expo-crypto", () => ({
   }),
 }));
 
+jest.mock("@/lib/webKeyStore", () => ({
+  getWebStorageKey: async () => {
+    if (mockWebStorageKey) return mockWebStorageKey;
+    const storage = globalThis.localStorage;
+    const legacy = storage?.getItem("devstudio_web_storage_key_v1");
+    if (legacy) {
+      const { decodeBase64 } = jest.requireActual("tweetnacl-util") as typeof import("tweetnacl-util");
+      const raw = decodeBase64(legacy);
+      const buffer = new ArrayBuffer(raw.byteLength);
+      new Uint8Array(buffer).set(raw);
+      mockWebStorageKey = await globalThis.crypto.subtle.importKey(
+        "raw",
+        buffer,
+        "AES-GCM",
+        false,
+        ["encrypt", "decrypt"],
+      );
+      storage?.removeItem("devstudio_web_storage_key_v1");
+      return mockWebStorageKey;
+    }
+    mockWebStorageKey = await globalThis.crypto.subtle.generateKey(
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"],
+    );
+    return mockWebStorageKey;
+  },
+}));
+
 jest.mock("@clerk/expo", () => ({
   useAuth: () => ({
     getToken: mockGetToken,
@@ -171,6 +201,7 @@ describe("CryptoProvider", () => {
     mockRoomKeyWriteRelease = null;
     mockAuthUserId = "crypto-test-user";
     mockGetToken = null;
+    mockWebStorageKey = null;
     cryptoValue = null;
   });
 
@@ -364,26 +395,20 @@ describe("CryptoProvider", () => {
       const encryptedParts = saved!.match(/^enc:v1:([^:]+):([^:]+)$/);
       expect(encryptedParts).not.toBeNull();
 
-      const keyMaterial = browserStorage.getItem("devstudio_web_storage_key_v1");
-      expect(keyMaterial).toBeTruthy();
+      expect(browserStorage.getItem("devstudio_web_storage_key_v1")).toBeNull();
+      expect(mockWebStorageKey).toBeTruthy();
+      expect(mockWebStorageKey?.extractable).toBe(false);
       const toArrayBuffer = (bytes: Uint8Array): ArrayBuffer => {
         const buffer = new ArrayBuffer(bytes.byteLength);
         new Uint8Array(buffer).set(bytes);
         return buffer;
       };
-      const webStorageKey = await globalThis.crypto.subtle.importKey(
-        "raw",
-        toArrayBuffer(decodeBase64(keyMaterial!)),
-        "AES-GCM",
-        false,
-        ["decrypt"],
-      );
       const decrypted = await globalThis.crypto.subtle.decrypt(
         {
           name: "AES-GCM",
           iv: toArrayBuffer(decodeBase64(encryptedParts![1])),
         },
-        webStorageKey,
+        mockWebStorageKey!,
         toArrayBuffer(decodeBase64(encryptedParts![2])),
       );
       expect(JSON.parse(new TextDecoder().decode(decrypted))).toEqual({
@@ -404,6 +429,41 @@ describe("CryptoProvider", () => {
       browserStorage.clear();
       await renderCryptoProvider();
       expect(cryptoValue?.publicKeyB64).not.toBe(firstPublicKey);
+    });
+
+    it("migrates the legacy wrapping key before decrypting saved identity data", async () => {
+      const savedSecretKey = new Uint8Array(nacl.box.secretKeyLength).fill(41);
+      const savedPublicKey = encodeBase64(
+        nacl.box.keyPair.fromSecretKey(savedSecretKey).publicKey,
+      );
+      const legacyRawKey = new Uint8Array(32).fill(73);
+      const legacyKey = await globalThis.crypto.subtle.importKey(
+        "raw",
+        legacyRawKey,
+        "AES-GCM",
+        false,
+        ["encrypt", "decrypt"],
+      );
+      const iv = new Uint8Array(12).fill(18);
+      const plain = new TextEncoder().encode(
+        JSON.stringify({ secretKey: encodeBase64(savedSecretKey), registrationVersion: 4 }),
+      );
+      const cipher = await globalThis.crypto.subtle.encrypt(
+        { name: "AES-GCM", iv },
+        legacyKey,
+        plain,
+      );
+      browserStorage.setItem("devstudio_web_storage_key_v1", encodeBase64(legacyRawKey));
+      browserStorage.setItem(
+        webDeviceKeyStorageKey,
+        `enc:v1:${encodeBase64(iv)}:${encodeBase64(new Uint8Array(cipher))}`,
+      );
+
+      await renderCryptoProvider();
+
+      expect(cryptoValue?.publicKeyB64).toBe(savedPublicKey);
+      expect(browserStorage.getItem("devstudio_web_storage_key_v1")).toBeNull();
+      expect(mockWebStorageKey?.extractable).toBe(false);
     });
 
     it("recovers a previously saved device key and room key", async () => {

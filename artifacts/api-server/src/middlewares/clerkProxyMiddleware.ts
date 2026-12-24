@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import type { IncomingHttpHeaders } from "node:http";
 import { createProxyMiddleware } from "http-proxy-middleware";
+import { getAllowedOrigins } from "../lib/origins";
 
 const CLERK_FAPI = "https://frontend-api.clerk.dev";
 export const CLERK_PROXY_PATH = "/api/__clerk";
@@ -8,10 +9,39 @@ export const CLERK_PROXY_PATH = "/api/__clerk";
 export function getClerkProxyHost(req: {
   headers: IncomingHttpHeaders;
 }): string | undefined {
+  const allowedHosts = getAllowedOrigins().map((origin) => new URL(origin).host.toLowerCase());
+  const configuredHost = allowedHosts[0];
   const forwarded = req.headers["x-forwarded-host"];
   const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-  const firstHop = raw?.split(",")[0]?.trim();
-  return firstHop || req.headers.host?.trim() || undefined;
+  const forwardedHost = normalizeAllowedHost(raw?.split(",")[0], allowedHosts);
+  if (forwardedHost) return forwardedHost;
+  return normalizeAllowedHost(req.headers.host, allowedHosts) ?? configuredHost;
+}
+
+function normalizeAllowedHost(
+  value: string | undefined,
+  allowedHosts: string[],
+): string | undefined {
+  const candidate = value?.trim();
+  if (!candidate) return undefined;
+
+  try {
+    const parsed = new URL(`https://${candidate}`);
+    const host = parsed.host.toLowerCase();
+    if (
+      parsed.pathname !== "/" ||
+      parsed.search ||
+      parsed.hash ||
+      parsed.username ||
+      parsed.password ||
+      !allowedHosts.includes(host)
+    ) {
+      return undefined;
+    }
+    return host;
+  } catch {
+    return undefined;
+  }
 }
 
 export function clerkProxyMiddleware(): RequestHandler {
@@ -24,7 +54,14 @@ export function clerkProxyMiddleware(): RequestHandler {
     return (_req, _res, next) => next();
   }
 
-  return createProxyMiddleware({
+  const fallbackHost = getClerkProxyHost({ headers: {} });
+  if (!fallbackHost) {
+    return (_req, res) => {
+      res.status(503).json({ error: "Clerk proxy public domain is not configured." });
+    };
+  }
+
+  const proxy = createProxyMiddleware({
     target: CLERK_FAPI,
     changeOrigin: true,
     selfHandleResponse: true,
@@ -32,11 +69,10 @@ export function clerkProxyMiddleware(): RequestHandler {
       path.replace(new RegExp(`^${CLERK_PROXY_PATH}`), ""),
     on: {
       proxyReq: (proxyReq, req) => {
-        const protocol = req.headers["x-forwarded-proto"] || "https";
-        const host = getClerkProxyHost(req) || "";
+        const host = getClerkProxyHost(req) || fallbackHost;
         proxyReq.setHeader(
           "Clerk-Proxy-Url",
-          `${protocol}://${host}${CLERK_PROXY_PATH}`,
+          `https://${host}${CLERK_PROXY_PATH}`,
         );
         proxyReq.setHeader("Clerk-Secret-Key", secretKey);
       },
@@ -78,4 +114,12 @@ export function clerkProxyMiddleware(): RequestHandler {
       },
     },
   }) as RequestHandler;
+
+  return (req, res, next) => {
+    if (!getClerkProxyHost(req)) {
+      res.status(503).json({ error: "Clerk proxy public domain is not configured." });
+      return;
+    }
+    proxy(req, res, next);
+  };
 }

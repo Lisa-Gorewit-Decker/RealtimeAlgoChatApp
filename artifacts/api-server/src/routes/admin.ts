@@ -12,6 +12,7 @@ import { db } from "@workspace/db";
 import { roomsTable, roomMembersTable, messagesTable } from "@workspace/db";
 import { eq, isNull, count, max } from "drizzle-orm";
 import { setRoomActiveForModeration } from "../socket";
+import { logger } from "../lib/logger";
 
 const router = Router();
 const adminRateLimit = createIpRateLimit({
@@ -98,6 +99,10 @@ router.delete("/rooms/:roomId", requireAuth, adminRateLimit, async (req: Request
   }
 
   await db.delete(roomsTable).where(eq(roomsTable.id, roomId));
+  logger.info(
+    { action: "admin_room_deleted", adminUserId: (req as AuthRequest).userId, roomId: room.id },
+    "Admin deleted room",
+  );
 
   res.json({ ok: true, deleted: { id: room.id, name: room.name } });
 });
@@ -126,6 +131,10 @@ router.patch("/rooms/:roomId/deactivate", adminRateLimit, requireAuth, async (re
     .set({ isActive: false })
     .where(eq(roomsTable.id, roomId));
   setRoomActiveForModeration(roomId, false);
+  logger.info(
+    { action: "admin_room_deactivated", adminUserId: (req as AuthRequest).userId, roomId },
+    "Admin deactivated room",
+  );
 
   res.json({ ok: true });
 });
@@ -139,11 +148,25 @@ router.patch("/rooms/:roomId/reactivate", adminRateLimit, requireAuth, async (re
 
   const { roomId } = req.params as { roomId: string };
 
+  const [room] = await db
+    .select({ id: roomsTable.id })
+    .from(roomsTable)
+    .where(eq(roomsTable.id, roomId));
+
+  if (!room) {
+    res.status(404).json({ error: "Room not found" });
+    return;
+  }
+
   await db
     .update(roomsTable)
     .set({ isActive: true, lastAccessedAt: new Date() })
     .where(eq(roomsTable.id, roomId));
   setRoomActiveForModeration(roomId, true);
+  logger.info(
+    { action: "admin_room_reactivated", adminUserId: (req as AuthRequest).userId, roomId },
+    "Admin reactivated room",
+  );
 
   res.json({ ok: true });
 });

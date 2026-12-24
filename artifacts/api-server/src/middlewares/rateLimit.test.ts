@@ -1,12 +1,14 @@
 import type { Request, Response } from "express";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createIpRateLimit } from "./rateLimit";
+import { createIpRateLimit, createUserRateLimit } from "./rateLimit";
 
-function createRequest(): Request {
+function createRequest(ip = "127.0.0.1", userId?: string): Request {
   return {
-    ip: "127.0.0.1",
-    socket: { remoteAddress: "127.0.0.1" },
-  } as Request;
+    ip,
+    socket: { remoteAddress: ip },
+    app: { get: () => false },
+    userId,
+  } as unknown as Request;
 }
 
 function createResponse() {
@@ -28,7 +30,7 @@ describe("createIpRateLimit", () => {
     vi.unstubAllEnvs();
   });
 
-  it("enforces local request caps outside production", () => {
+  it("enforces local request caps outside production", async () => {
     const rateLimit = createIpRateLimit({
       scope: "test-scope",
       windowMs: 60_000,
@@ -38,8 +40,8 @@ describe("createIpRateLimit", () => {
     const response = createResponse();
     const next = vi.fn();
 
-    rateLimit(request, response, next);
-    rateLimit(request, response, next);
+    await rateLimit(request, response, next);
+    await rateLimit(request, response, next);
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(response.status).toHaveBeenCalledWith(429);
@@ -49,7 +51,7 @@ describe("createIpRateLimit", () => {
     });
   });
 
-  it("enforces caps in production", () => {
+  it("enforces caps in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
 
     const rateLimit = createIpRateLimit({
@@ -61,8 +63,8 @@ describe("createIpRateLimit", () => {
     const response = createResponse();
     const next = vi.fn();
 
-    rateLimit(request, response, next);
-    rateLimit(request, response, next);
+    await rateLimit(request, response, next);
+    await rateLimit(request, response, next);
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(response.status).toHaveBeenCalledWith(429);
@@ -70,5 +72,36 @@ describe("createIpRateLimit", () => {
     expect(response.json).toHaveBeenCalledWith({
       error: "Too many requests. Please try again later.",
     });
+  });
+
+  it("keeps independent IPs in separate windows", async () => {
+    const rateLimit = createIpRateLimit({
+      scope: "test-scope",
+      windowMs: 60_000,
+      maxRequests: 1,
+    });
+    const next = vi.fn();
+
+    await rateLimit(createRequest("127.0.0.1"), createResponse(), next);
+    await rateLimit(createRequest("127.0.0.2"), createResponse(), next);
+
+    expect(next).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps authenticated users in separate windows", async () => {
+    const rateLimit = createUserRateLimit({
+      scope: "test-user-scope",
+      windowMs: 60_000,
+      maxRequests: 1,
+    });
+    const next = vi.fn();
+    const limitedResponse = createResponse();
+
+    await rateLimit(createRequest("127.0.0.1", "user-a"), createResponse(), next);
+    await rateLimit(createRequest("127.0.0.1", "user-a"), limitedResponse, next);
+    await rateLimit(createRequest("127.0.0.1", "user-b"), createResponse(), next);
+
+    expect(next).toHaveBeenCalledTimes(2);
+    expect(limitedResponse.status).toHaveBeenCalledWith(429);
   });
 });

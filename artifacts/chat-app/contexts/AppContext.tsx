@@ -12,6 +12,7 @@ import {
   DEFAULT_AVATAR_EMOJI,
   type AvatarEmoji,
 } from "@/constants/avatarEmojis";
+import { apiBaseUrl } from "@/lib/apiBase";
 
 interface AppContextValue {
   userId: string;
@@ -71,9 +72,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const token = await getTokenRef.current();
-        const domain = process.env["EXPO_PUBLIC_DOMAIN"];
         const response = await fetch(
-          `${domain ? `https://${domain}` : "http://localhost:5000"}/api/profile`,
+          `${apiBaseUrl()}/api/profile`,
           {
             cache: "no-store",
             headers: {
@@ -154,9 +154,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     avatarEmoji: AvatarEmoji;
   }>) {
     const token = await getToken();
-    const domain = process.env["EXPO_PUBLIC_DOMAIN"];
     const response = await fetch(
-      `${domain ? `https://${domain}` : "http://localhost:5000"}/api/profile`,
+      `${apiBaseUrl()}/api/profile`,
       {
         method: "PUT",
         headers: {

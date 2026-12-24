@@ -18,6 +18,7 @@ import { useColors } from "@/hooks/useColors";
 import { useAccessibility } from "@/contexts/AccessibilityContext";
 import { ScaledText as Text } from "@/components/ScaledText";
 import { ScaledTextInput as TextInput } from "@/components/ScaledTextInput";
+import { apiBaseUrl } from "@/lib/apiBase";
 import { textLengthBucket, trackEvent } from "@/utils/analytics";
 
 interface AiMessage {
@@ -31,9 +32,7 @@ interface Props {
   roomId: string;
 }
 
-const BASE = process.env["EXPO_PUBLIC_DOMAIN"]
-  ? `https://${process.env["EXPO_PUBLIC_DOMAIN"]}`
-  : "http://localhost:5000";
+const BASE = apiBaseUrl();
 
 export default function AiPanel({ roomId: _roomId }: Props) {
   void _roomId;
