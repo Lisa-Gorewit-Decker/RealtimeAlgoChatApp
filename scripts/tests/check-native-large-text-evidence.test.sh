@@ -55,20 +55,31 @@ assert_not_contains() {
   fi
 }
 
+replace_in_files() {
+  local expression="$1"
+  shift
+  local file temporary_file
+  for file in "$@"; do
+    temporary_file="${file}.tmp.$$"
+    sed "$expression" "$file" > "$temporary_file"
+    mv "$temporary_file" "$file"
+  done
+}
+
 release_node_range="$(node --input-type=module - <<'NODE'
 import { readFileSync } from "node:fs";
 console.log(JSON.parse(readFileSync("package.json", "utf8")).engines?.node ?? "");
 NODE
 )"
-expected_release_node_range='>=24.0.0 <25.0.0'
+expected_release_node_range='>=26.0.0 <27.0.0'
 if [[ "$release_node_range" != "$expected_release_node_range" ]]; then
   printf 'Expected package.json to define the release Node range as %s; got %s\n' \
     "$expected_release_node_range" "$release_node_range" >&2
   exit 1
 fi
 release_node_major="$(node -e 'console.log(process.versions.node.split(".")[0])')"
-if [[ "$release_node_major" != "24" ]]; then
-  printf 'Native evidence privacy regression must run on a supported Node 24 runtime; got %s\n' \
+if [[ "$release_node_major" != "26" ]]; then
+  printf 'Native evidence privacy regression must run on a supported Node 26 runtime; got %s\n' \
     "$(node --version)" >&2
   exit 1
 fi
@@ -1315,7 +1326,7 @@ for tampered_platform in ios android; do
         exit 1
       fi
       printf '%s\n' "$private_candidate_id" > "$fixture_run_dir/candidate-build-id.txt"
-      sed -i "s/^candidate_build_id=.*/candidate_build_id=$private_candidate_id/" \
+      replace_in_files "s/^candidate_build_id=.*/candidate_build_id=$private_candidate_id/" \
         "$fixture_run_dir/runner-metadata.txt" \
         "$fixture_run_dir/pass-fail-record.txt" \
         "$fixture_run_dir/sentry-trigger.txt" \
@@ -1353,7 +1364,7 @@ for tampered_platform in ios android; do
   android_digest_manifest="$(trusted_digest_manifest_for_run "$tampered_root/android/$tampered_run_timestamp")"
   tampered_run_dir="$tampered_root/$tampered_platform/$tampered_run_timestamp"
   if [[ -n "$HOSTED_TAMPER_FIXTURES_ROOT" ]]; then
-    sed -i 's/^status=.*/status=FAIL/' "$tampered_run_dir/pass-fail-record.txt"
+    replace_in_files 's/^status=.*/status=FAIL/' "$tampered_run_dir/pass-fail-record.txt"
   else
     cat > "$tampered_run_dir/pass-fail-record.txt" <<EOF
 platform=$tampered_platform
@@ -1446,7 +1457,7 @@ for artifact_mutation in ios-screenshot android-sentry; do
     printf '%s\n' "$private_evidence" \
       > "$tampered_run_dir/screenshots/screen-11.png"
   else
-    sed -i \
+    replace_in_files \
       "s/\"release\": \"chat-app@1.0.0+abc123\"/\"release\": \"$private_evidence\"/" \
       "$tampered_run_dir/sentry-source-map-evidence.json"
   fi

@@ -53,9 +53,11 @@ function isRoomKey(candidate: Uint8Array): boolean {
 // devices and orphaned the envelopes sent to the discarded key. That finding
 // is an accepted risk; do not move these keys back into memory.
 async function getStored(key: string) {
-  return Platform.OS === "web"
-    ? globalThis.localStorage?.getItem(key) ?? null
-    : SecureStore.getItemAsync(toSecureStoreKey(key));
+  if (Platform.OS !== "web") {
+    return SecureStore.getItemAsync(toSecureStoreKey(key));
+  }
+  const stored = globalThis.localStorage?.getItem(key) ?? null;
+  return stored === null ? null : decryptFromWebStorage(stored);
 }
 const WEB_STORAGE_PREFIX = "enc:v1:";
 const WEB_STORAGE_KEY_MATERIAL = "devstudio_web_storage_key_v1";
@@ -75,7 +77,7 @@ async function getWebStorageKey(): Promise<CryptoKey> {
   const existing = storage.getItem(WEB_STORAGE_KEY_MATERIAL);
   if (existing) {
     const raw = decodeBase64(existing);
-    return webCrypto.subtle.importKey("raw", raw, "AES-GCM", false, [
+    return webCrypto.subtle.importKey("raw", new Uint8Array(raw), "AES-GCM", false, [
       "encrypt",
       "decrypt",
     ]);
@@ -113,11 +115,15 @@ async function decryptFromWebStorage(stored: string): Promise<string> {
   const cipherB64 = remainder.slice(separator + 1);
   const iv = decodeBase64(ivB64);
   const cipher = decodeBase64(cipherB64);
+  const ivBuffer = new ArrayBuffer(iv.byteLength);
+  new Uint8Array(ivBuffer).set(iv);
+  const cipherBuffer = new ArrayBuffer(cipher.byteLength);
+  new Uint8Array(cipherBuffer).set(cipher);
   const key = await getWebStorageKey();
   const plainBuffer = await getWebCrypto().subtle.decrypt(
-    { name: "AES-GCM", iv },
+    { name: "AES-GCM", iv: ivBuffer },
     key,
-    cipher,
+    cipherBuffer,
   );
   return new TextDecoder().decode(plainBuffer);
 }
