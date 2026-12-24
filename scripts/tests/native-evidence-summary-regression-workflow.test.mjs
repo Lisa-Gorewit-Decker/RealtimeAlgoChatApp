@@ -38,7 +38,7 @@ const fixturePath = path.join(
 );
 const fixtureText = readFileSync(fixturePath, "utf8");
 
-test("hosted summary regression checks only the reviewed ref", () => {
+test("hosted summary regression checks only the trusted workflow ref", () => {
   assert.deepEqual(Object.keys(workflow.on), [
     "pull_request",
     "workflow_dispatch",
@@ -51,14 +51,7 @@ test("hosted summary regression checks only the reviewed ref", () => {
     "scripts/run-untrusted-checker.sh",
     "scripts/tests/native-evidence-summary-regression-fixture.sh",
   ]);
-  assert.equal(
-    workflow.on.workflow_dispatch.inputs.reviewed_ref.required,
-    true,
-  );
-  assert.equal(
-    workflow.on.workflow_dispatch.inputs.reviewed_ref.type,
-    "string",
-  );
+  assert.equal(workflow.on.workflow_dispatch, null);
   assert.deepEqual(workflow.permissions, { contents: "read" });
 
   const jobs = Object.entries(workflow.jobs);
@@ -70,16 +63,12 @@ test("hosted summary regression checks only the reviewed ref", () => {
   assert.equal(job["runs-on"], "ubuntu-latest");
   assert.equal(job.steps.length, 3);
   assert.equal(job.steps[0].uses, "actions/checkout@v4");
-  assert.equal(
-    job.steps[0].with.ref,
-    "${{ github.event.pull_request.head.sha || inputs.reviewed_ref }}",
-  );
+  assert.equal(job.steps[0].with.ref, undefined);
   assert.equal(job.steps[0].with["persist-credentials"], false);
 
   const verification = job.steps[1].run;
   assert.deepEqual(job.steps[1].env, {
-    REVIEWED_REF:
-      "${{ github.event.pull_request.head.sha || inputs.reviewed_ref }}",
+    REVIEWED_REF: "${{ github.ref }}",
     NATIVE_EVIDENCE_HOSTILE_METADATA: "1",
   });
   assert.equal(
@@ -132,6 +121,7 @@ test("hosted summary regression checks only the reviewed ref", () => {
     fixtureText,
     /summary_path.*(?:REVIEWED_REF|resolved_commit_sha)|(?:REVIEWED_REF|resolved_commit_sha).*summary_path/,
   );
+  assert.doesNotMatch(workflowText, /reviewed_ref|pull_request\.head/);
   assert.doesNotMatch(workflowText, /\$\{\{\s*secrets\./);
 
   const oversizedStep = job.steps[2];

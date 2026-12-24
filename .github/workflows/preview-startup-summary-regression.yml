@@ -12,11 +12,6 @@ on:
       - artifacts/chat-app/scripts/validate-preview-startup.mjs
       - artifacts/chat-app/scripts/validate-preview-startup-runtime-diagnostic.test.mjs
   workflow_dispatch:
-    inputs:
-      reviewed_ref:
-        description: Git branch, tag, or commit SHA to verify
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -29,14 +24,13 @@ jobs:
       - name: Check out reviewed revision
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || inputs.reviewed_ref }}
           fetch-depth: 1
           persist-credentials: false
 
       - name: Verify healthy and failing preview startup summaries
         shell: bash
         env:
-          REVIEWED_REF: ${{ github.event.pull_request.head.sha || inputs.reviewed_ref }}
+          REVIEWED_REF: ${{ github.ref }}
         run: |
           set -euo pipefail
           summary_path="$(mktemp)"

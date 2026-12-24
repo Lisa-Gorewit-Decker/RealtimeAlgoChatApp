@@ -2,11 +2,6 @@ name: Preview startup real platform launcher
 
 on:
   workflow_dispatch:
-    inputs:
-      reviewed_ref:
-        description: Git branch, tag, or commit SHA to verify
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -23,7 +18,6 @@ jobs:
       - name: Check out reviewed revision
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.reviewed_ref }}
           fetch-depth: 1
           persist-credentials: false
 

@@ -10,11 +10,6 @@ on:
       - scripts/run-untrusted-checker.sh
       - scripts/tests/native-evidence-summary-regression-fixture.sh
   workflow_dispatch:
-    inputs:
-      reviewed_ref:
-        description: Git branch, tag, or commit SHA to verify
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -27,14 +22,13 @@ jobs:
       - name: Check out reviewed release revision
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || inputs.reviewed_ref }}
           fetch-depth: 1
           persist-credentials: false
 
       - name: Verify unavailable iOS and Android summaries
         shell: bash
         env:
-          REVIEWED_REF: ${{ github.event.pull_request.head.sha || inputs.reviewed_ref }}
+          REVIEWED_REF: ${{ github.ref }}
           NATIVE_EVIDENCE_HOSTILE_METADATA: "1"
         run: |
           bash scripts/tests/native-evidence-summary-regression-fixture.sh \
