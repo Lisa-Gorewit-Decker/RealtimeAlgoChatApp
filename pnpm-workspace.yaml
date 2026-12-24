@@ -196,12 +196,17 @@ overrides:
   shell-quote: "1.11.0"
   "minimatch@>=7.0.0": "11.0.10"
   body-parser: "2.4.0"
-  fast-uri: "3.1.7"
+  # Keep the transitive OpenAPI parser dependency on a patched release.
+  "fast-uri@<3.1.9": "3.1.9"
   postcss: "8.5.26"
   "@xmldom/xmldom@0.8.13": "0.8.15"
   "@xmldom/xmldom@0.9.10": "0.9.12"
   socket.io-parser: "4.2.7"
   undici: "8.14.1"
+  # react-native-svg only relies on css-select's css subpath.
+  "react-native-svg>css-select": "7.0.0"
+  # The vulnerable parse5 7.x line has no patched release.
+  "parse5@<8.1.1": "8.1.1"
   "nanoid@<4.0.0": "3.3.18"
   uuid: "11.1.1"
   # The upstream image-size package has no published fix for its parser loops.
