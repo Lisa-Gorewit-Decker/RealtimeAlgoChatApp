@@ -41,7 +41,7 @@ import {
   MAX_ASSISTANT_FILE_LENGTH,
   MAX_ASSISTANT_PROMPT_LENGTH,
 } from "../lib/assistantLimits.js";
-import { buildSandboxHtmlWithAssistant } from "./rooms.js";
+import { buildCallHtml, buildSandboxHtmlWithAssistant } from "./rooms.js";
 
 const ROOM_ID = "room-ai-doc";
 const CAPABILITY = "capability-token-must-never-leave-auth";
@@ -81,6 +81,22 @@ describe("sandbox page", () => {
     expect(html).toContain("Retry when the room reconnects.");
     expect(html).toContain("DevStudioCrypto.decryptText");
     expect(html).toContain("DevStudioCrypto?.encryptText");
+  });
+
+  it("escapes inline script values so untrusted text cannot terminate the script", () => {
+    const html = buildCallHtml({
+      roomId: "room\u2028id",
+      userId: "</script><script>alert(1)</script>",
+      username: "Ada",
+      capability: "capability\u2029token",
+    });
+
+    expect(html).toContain('ROOM_ID="room\\u2028id"');
+    expect(html).toContain(
+      'USER_ID="\\u003c/script>\\u003cscript>alert(1)\\u003c/script>"',
+    );
+    expect(html).toContain('CAPABILITY="capability\\u2029token"');
+    expect(html).not.toContain("</script><script>alert(1)");
   });
 
   it("adds an AI tab whose requests carry the disclosure acknowledgement and nothing secret", () => {

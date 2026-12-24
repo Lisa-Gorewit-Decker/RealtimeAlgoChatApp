@@ -200,6 +200,17 @@ function escapeHtml(value: string): string {
   });
 }
 
+function serializeInlineJson(value: unknown): string {
+  return (JSON.stringify(value) ?? "null").replace(
+    /[<\u2028\u2029]/g,
+    (character) => {
+      if (character === "<") return "\\u003c";
+      if (character === "\u2028") return "\\u2028";
+      return "\\u2029";
+    },
+  );
+}
+
 export function buildCallHtml({
   roomId,
   userId,
@@ -215,7 +226,7 @@ export function buildCallHtml({
 }): string {
   const clientScripts = includeClientScripts
     ? `<script src="/api/socket-client.js"></script><script>
-const ROOM_ID=${JSON.stringify(roomId)},USER_ID=${JSON.stringify(userId)},CAPABILITY=${JSON.stringify(capability)};
+const ROOM_ID=${serializeInlineJson(roomId)},USER_ID=${serializeInlineJson(userId)},CAPABILITY=${serializeInlineJson(capability)};
 const socket=io({path:'/api/socket.io',auth:{token:CAPABILITY},reconnection:false});
 let localStream=null,peers={},muted=false,camOff=false;
 const statusEl=document.getElementById('status'),remoteVideo=document.getElementById('remoteVideo'),localVideo=document.getElementById('localVideo'),ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
@@ -314,7 +325,7 @@ const sandboxAiPaneMarkup = [
 // interpolation so it can be embedded verbatim; the limits below are injected
 // from the same module the server enforces them with.
 const sandboxAiScript = `
-const AI_LIMITS={prompt:${MAX_ASSISTANT_PROMPT_LENGTH},file:${MAX_ASSISTANT_FILE_LENGTH},context:${MAX_ASSISTANT_CONTEXT_LENGTH}},AI_CHOICE_KEY=${JSON.stringify(AI_DISCLOSURE_STORAGE_KEY)};
+const AI_LIMITS={prompt:${MAX_ASSISTANT_PROMPT_LENGTH},file:${MAX_ASSISTANT_FILE_LENGTH},context:${MAX_ASSISTANT_CONTEXT_LENGTH}},AI_CHOICE_KEY=${serializeInlineJson(AI_DISCLOSURE_STORAGE_KEY)};
 const aiNotice=document.getElementById('ai-notice'),aiDeclined=document.getElementById('ai-declined'),aiComposer=document.getElementById('ai-composer'),aiPrompt=document.getElementById('aiPrompt'),aiAskBtn=document.getElementById('aiAskBtn'),aiRetryBtn=document.getElementById('aiRetryBtn'),aiStopBtn=document.getElementById('aiStopBtn'),aiStatus=document.getElementById('ai-status'),aiOutput=document.getElementById('aiOutput'),aiCount=document.getElementById('ai-count');
 let aiChoice=null,aiSessionChoice=null,aiActive=null,aiCountdown=null,aiRoomReady=socket.connected;
 let aiRetryAfterDisconnect=false;
@@ -359,7 +370,7 @@ export function buildSandboxHtml({
 <style>*{margin:0;padding:0;box-sizing:border-box}body{background:#0d0d1a;color:#f1f0ff;font-family:'Courier New',monospace;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}#topbar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#161628;border-bottom:1px solid #2d2d4a;min-height:38px}#room-info,#sync-badge{font-size:11px;color:#7c8db0}#sync-badge{color:#22d3ee;background:rgba(34,211,238,.1);padding:2px 8px;border-radius:10px}#tabs{display:flex;background:#161628;border-bottom:1px solid #2d2d4a;overflow-x:auto}.tab{flex:none;white-space:nowrap;padding:10px 18px;cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;color:#7c8db0;border-bottom:2px solid transparent}.tab.active{color:#6366f1;border-bottom-color:#6366f1}.tab[data-tab="preview"].active{color:#22d3ee;border-bottom-color:#22d3ee}#main{flex:1;display:flex;flex-direction:column;min-height:0}.editor-pane{flex:1;display:none;flex-direction:column}.editor-pane.active{display:flex}textarea{flex:1;width:100%;background:#0d0d1a;color:#f1f0ff;border:none;outline:none;padding:16px;font-family:'Courier New',monospace;font-size:13px;line-height:1.7;resize:none;caret-color:#6366f1}#preview-pane{flex:1;display:none;flex-direction:column}#preview-pane.active{display:flex}#preview-bar{display:flex;justify-content:flex-end;padding:6px 12px;background:#161628;border-bottom:1px solid #2d2d4a}#runBtn{background:#6366f1;color:#fff;border:none;padding:6px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer}#previewFrame{flex:1;border:none;background:#fff}${sandboxAiStyles}</style></head>
 <body><div id="topbar"><span id="room-info">#${escapeHtml(roomId)} · ${escapeHtml(username)}</span><span id="sync-badge">Connecting…</span></div><div id="tabs"><div class="tab active" data-tab="html">HTML</div><div class="tab" data-tab="css">CSS</div><div class="tab" data-tab="js">JS</div><div class="tab" data-tab="preview">▶ Preview</div><div class="tab" data-tab="ai">✦ AI</div></div><div id="main"><div class="editor-pane active" id="html-pane"><textarea id="htmlEditor" spellcheck="false"></textarea></div><div class="editor-pane" id="css-pane"><textarea id="cssEditor" spellcheck="false"></textarea></div><div class="editor-pane" id="js-pane"><textarea id="jsEditor" spellcheck="false"></textarea></div>${sandboxAiPaneMarkup}<div id="preview-pane"><div id="preview-bar"><button id="runBtn" onclick="runPreview()">▶ Run</button></div><iframe id="previewFrame" sandbox="allow-scripts"></iframe></div></div>
  <script src="/api/crypto-client.js"></script><script src="/api/socket-client.js"></script><script>
- const ROOM_ID=${JSON.stringify(roomId)},CAPABILITY=${JSON.stringify(capability)},ROOM_KEY=globalThis.__DEVSTUDIO_ROOM_KEY__||'',socket=io({path:'/api/socket.io',auth:{token:CAPABILITY},reconnection:true,reconnectionAttempts:15,reconnectionDelay:1500}),badge=document.getElementById('sync-badge'),htmlEd=document.getElementById('htmlEditor'),cssEd=document.getElementById('cssEditor'),jsEd=document.getElementById('jsEditor');let timer=null,ignoreNext=false;
+ const ROOM_ID=${serializeInlineJson(roomId)},CAPABILITY=${serializeInlineJson(capability)},ROOM_KEY=globalThis.__DEVSTUDIO_ROOM_KEY__||'',socket=io({path:'/api/socket.io',auth:{token:CAPABILITY},reconnection:true,reconnectionAttempts:15,reconnectionDelay:1500}),badge=document.getElementById('sync-badge'),htmlEd=document.getElementById('htmlEditor'),cssEd=document.getElementById('cssEditor'),jsEd=document.getElementById('jsEditor');let timer=null,ignoreNext=false;
  const decryptState=payload=>{if(!payload||!ROOM_KEY||!globalThis.DevStudioCrypto)return null;const text=DevStudioCrypto.decryptText(payload.ciphertext,payload.nonce,ROOM_KEY);if(!text)return null;try{return JSON.parse(text)}catch{return null}};
  const encryptState=()=>globalThis.DevStudioCrypto?.encryptText(JSON.stringify({html:htmlEd.value,css:cssEd.value,js:jsEd.value}),ROOM_KEY)||null;
  socket.on('connect',()=>{badge.textContent='Connected';socket.emit('join-room',{roomId:ROOM_ID,createIfMissing:true})});socket.on('disconnect',()=>badge.textContent='Disconnected');socket.on('connect_error',()=>badge.textContent='Secure connection failed');

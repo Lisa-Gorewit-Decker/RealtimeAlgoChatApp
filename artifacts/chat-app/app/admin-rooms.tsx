@@ -22,6 +22,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScaledText as Text } from "@/components/ScaledText";
 import { useColors } from "@/hooks/useColors";
+import { apiBaseUrl } from "@/lib/apiBase";
 
 interface AdminRoom {
   id: string;
@@ -33,9 +34,7 @@ interface AdminRoom {
   lastActivityAt: number | null;
 }
 
-const BASE = process.env["EXPO_PUBLIC_DOMAIN"]
-  ? `https://${process.env["EXPO_PUBLIC_DOMAIN"]}`
-  : "http://localhost:5000";
+const BASE = apiBaseUrl();
 
 function formatDate(ts: number | null) {
   if (!ts) return "No messages";

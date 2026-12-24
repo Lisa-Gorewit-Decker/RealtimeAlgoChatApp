@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isAllowedOrigin } from "./origins";
+import { getAllowedOrigins, isAllowedOrigin } from "./origins";
 
 describe("CORS origins", () => {
   afterEach(() => {
@@ -16,5 +16,11 @@ describe("CORS origins", () => {
     vi.stubEnv("REPLIT_EXPO_DEV_DOMAIN", "expo-preview.example.test");
 
     expect(isAllowedOrigin("https://untrusted.example.test")).toBe(false);
+  });
+
+  it("adds HTTPS to configured values that do not start with a valid scheme", () => {
+    vi.stubEnv("REPLIT_DOMAINS", "httpevil.example.test");
+
+    expect(getAllowedOrigins()).toContain("https://httpevil.example.test");
   });
 });

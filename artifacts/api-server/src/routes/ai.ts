@@ -5,13 +5,19 @@
  */
 import { Router } from "express";
 import type { Request, Response } from "express";
-import { requireAuth } from "../middlewares/requireAuth";
-import { createIpRateLimit } from "../middlewares/rateLimit";
+import { requireAuth, type AuthRequest } from "../middlewares/requireAuth";
+import { createIpRateLimit, createUserRateLimit } from "../middlewares/rateLimit";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { logger } from "../lib/logger";
 
 const router = Router();
 const aiRateLimit = createIpRateLimit({
   scope: "ai-code-assist",
+  windowMs: 60_000,
+  maxRequests: 20,
+});
+const aiUserRateLimit = createUserRateLimit({
+  scope: "ai-code-assist-user",
   windowMs: 60_000,
   maxRequests: 20,
 });
@@ -32,8 +38,13 @@ Guidelines:
 - Keep responses focused and actionable — avoid unnecessary preamble.`;
 
 // POST /api/ai/code-assist
-router.post("/code-assist", aiRateLimit, requireAuth, async (req: Request, res: Response) => {
-  const { messages } = req.body as { messages?: unknown };
+router.post(
+  "/code-assist",
+  aiRateLimit,
+  requireAuth,
+  aiUserRateLimit,
+  async (req: Request, res: Response) => {
+    const { messages } = req.body as { messages?: unknown };
 
   if (!Array.isArray(messages) || messages.length === 0) {
     res.status(400).json({ error: "messages array required" });
@@ -67,30 +78,49 @@ router.post("/code-assist", aiRateLimit, requireAuth, async (req: Request, res: 
   res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders();
 
-  try {
-    const stream = anthropic.messages.stream({
-      model: "claude-sonnet-4-6",
-      max_tokens: 8192,
-      system: SYSTEM_PROMPT,
-      messages: trimmed,
-    });
+    const abortController = new AbortController();
+    const abortOnClose = () => {
+      if (!res.writableEnded) abortController.abort();
+    };
+    res.on("close", abortOnClose);
 
-    for await (const event of stream) {
+    try {
+      const stream = anthropic.messages.stream(
+        {
+          model: "claude-sonnet-4-6",
+          max_tokens: 4096,
+          system: SYSTEM_PROMPT,
+          messages: trimmed,
+        },
+        { signal: abortController.signal },
+      );
+
+      for await (const event of stream) {
       if (
         event.type === "content_block_delta" &&
         event.delta.type === "text_delta"
       ) {
         res.write(`data: ${JSON.stringify({ content: event.delta.text })}\n\n`);
       }
-    }
+      }
 
-    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-    res.end();
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "AI service error";
-    res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
-    res.end();
-  }
-});
+      if (!res.destroyed && !res.writableEnded) {
+        res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+        res.end();
+      }
+    } catch (err) {
+      logger.error(
+        { err, userId: (req as AuthRequest).userId },
+        "AI code-assist request failed",
+      );
+      if (!res.destroyed && !res.writableEnded) {
+        res.write(`data: ${JSON.stringify({ error: "AI service error" })}\n\n`);
+        res.end();
+      }
+    } finally {
+      res.off("close", abortOnClose);
+    }
+  },
+);
 
 export default router;

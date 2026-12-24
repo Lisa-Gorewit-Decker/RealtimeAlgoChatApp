@@ -5,7 +5,9 @@ import nacl from "tweetnacl";
 import { decodeBase64, decodeUTF8, encodeBase64 } from "tweetnacl-util";
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
+import { apiBaseUrl } from "@/lib/apiBase";
 import { toSecureStoreKey } from "@/lib/secureStorageKey";
+import { getWebStorageKey } from "@/lib/webKeyStore";
 
 nacl.setPRNG((target: Uint8Array, length: number) => target.set(ExpoCrypto.getRandomBytes(length)));
 
@@ -33,8 +35,7 @@ function nextRegistrationVersion(previous: number | null): number {
 }
 
 function profileApiUrl(): string {
-  const domain = process.env["EXPO_PUBLIC_DOMAIN"];
-  return `${domain ? `https://${domain}` : "http://localhost:5000"}/api/profile`;
+  return `${apiBaseUrl()}/api/profile`;
 }
 
 // Only a secretbox-sized key may ever be installed, saved, or enveloped: any
@@ -60,7 +61,6 @@ async function getStored(key: string) {
   return stored === null ? null : decryptFromWebStorage(stored);
 }
 const WEB_STORAGE_PREFIX = "enc:v1:";
-const WEB_STORAGE_KEY_MATERIAL = "devstudio_web_storage_key_v1";
 
 function getWebCrypto(): Crypto {
   const webCrypto = globalThis.crypto;
@@ -68,27 +68,6 @@ function getWebCrypto(): Crypto {
     throw new Error("Web Crypto API is unavailable.");
   }
   return webCrypto;
-}
-
-async function getWebStorageKey(): Promise<CryptoKey> {
-  const webCrypto = getWebCrypto();
-  const storage = globalThis.localStorage;
-  if (!storage) throw new Error("Browser storage is unavailable.");
-  const existing = storage.getItem(WEB_STORAGE_KEY_MATERIAL);
-  if (existing) {
-    const raw = decodeBase64(existing);
-    return webCrypto.subtle.importKey("raw", new Uint8Array(raw), "AES-GCM", false, [
-      "encrypt",
-      "decrypt",
-    ]);
-  }
-  const raw = new Uint8Array(32);
-  webCrypto.getRandomValues(raw);
-  storage.setItem(WEB_STORAGE_KEY_MATERIAL, encodeBase64(raw));
-  return webCrypto.subtle.importKey("raw", raw, "AES-GCM", false, [
-    "encrypt",
-    "decrypt",
-  ]);
 }
 
 async function encryptForWebStorage(plainText: string): Promise<string> {

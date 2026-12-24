@@ -13,6 +13,7 @@ import React, {
 } from "react";
 import { Alert } from "react-native";
 import { useAuth } from "@clerk/expo";
+import { apiBaseUrl } from "@/lib/apiBase";
 import { useApp } from "./AppContext";
 
 interface ModerationContextValue {
@@ -35,9 +36,7 @@ async function modFetch(
 ): Promise<boolean> {
   try {
     const token = await getToken();
-    const domain = process.env["EXPO_PUBLIC_DOMAIN"];
-    const base = domain ? `https://${domain}` : "http://localhost:5000";
-    const res = await fetch(`${base}/api/moderation/${path}`, {
+    const res = await fetch(`${apiBaseUrl()}/api/moderation/${path}`, {
       method,
       headers: {
         "Content-Type": "application/json",

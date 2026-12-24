@@ -13,6 +13,7 @@ import WebView from "react-native-webview";
 import { useCrypto } from "@/contexts/CryptoContext";
 import { ScaledText as Text } from "@/components/ScaledText";
 import { useColors } from "@/hooks/useColors";
+import { apiBaseUrl, isAllowedWebViewNavigation } from "@/lib/apiBase";
 
 type CallControlBounds = {
   x: number;
@@ -92,8 +93,8 @@ export default function CallScreen() {
   const [callControlsFit, setCallControlsFit] = useState<boolean | null>(null);
   const roomKeyPersistenceFailure = roomKeyPersistenceFailures.get(roomId);
 
-  const domain = process.env["EXPO_PUBLIC_DOMAIN"];
-  const base = domain ? `https://${domain}` : "http://localhost:5000";
+  const base = apiBaseUrl();
+  const apiOrigin = new URL(base).origin;
   const url = `${base}/api/rooms/call?roomId=${encodeURIComponent(roomId)}${
     params.roomName ? `&roomName=${encodeURIComponent(params.roomName)}` : ""
   }`;
@@ -141,7 +142,13 @@ export default function CallScreen() {
     }
   }
 
-  function onMessage(event: { nativeEvent: { data: string } }) {
+  function onMessage(event: { nativeEvent: { data: string; url?: string } }) {
+    if (
+      !event.nativeEvent.url ||
+      !isAllowedWebViewNavigation(event.nativeEvent.url, apiOrigin, true)
+    ) {
+      return;
+    }
     try {
       const msg = JSON.parse(event.nativeEvent.data) as
         | { type?: string }
@@ -248,6 +255,14 @@ export default function CallScreen() {
               Authorization: `Bearer ${token}`,
             },
           }}
+          originWhitelist={[apiOrigin, "about:blank"]}
+          onShouldStartLoadWithRequest={(request) =>
+            isAllowedWebViewNavigation(
+              request.url,
+              apiOrigin,
+              (request as typeof request & { isTopFrame?: boolean }).isTopFrame !== false,
+            )
+          }
           style={[styles.webview, { backgroundColor: colors.background }]}
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}

@@ -6,6 +6,7 @@ import React, {
 } from "react";
 import { useAuth } from "@clerk/expo";
 import { io, Socket } from "socket.io-client";
+import { apiBaseUrl } from "@/lib/apiBase";
 import { useApp } from "./AppContext";
 
 interface SocketContextValue {
@@ -39,8 +40,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       setConnectionError(null);
       return;
     }
-    const domain = process.env["EXPO_PUBLIC_DOMAIN"];
-    const url = domain ? `https://${domain}` : "http://localhost:5000";
+    const url = apiBaseUrl();
 
     const s = io(url, {
       path: "/api/socket.io",

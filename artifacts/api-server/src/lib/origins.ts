@@ -5,7 +5,7 @@ function toOrigin(value: string | undefined): string[] {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean)
-    .map((item) => (item.startsWith("http") ? item : `https://${item}`));
+    .map((item) => (/^https?:\/\//i.test(item) ? item : `https://${item}`));
 }
 
 export function getAllowedOrigins(): string[] {
