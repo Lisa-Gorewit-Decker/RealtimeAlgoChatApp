@@ -64,11 +64,11 @@ beforeEach(() => {
 
 describe("AI assistant route", () => {
   it("sends a generic stream error and keeps upstream details in server logs", async () => {
-    mockStream.mockImplementation(() =>
-      (async function* () {
-        throw new Error("private upstream diagnostic");
-      })(),
-    );
+    mockStream.mockImplementation(() => ({
+      [Symbol.asyncIterator]: () => ({
+        next: () => Promise.reject(new Error("private upstream diagnostic")),
+      }),
+    }));
 
     const response = await fetch(`${baseUrl}/code-assist`, {
       method: "POST",
@@ -91,15 +91,20 @@ describe("AI assistant route", () => {
     mockStream.mockImplementation(
       (_params: unknown, options: { signal: AbortSignal }) => {
         upstreamSignal = options.signal;
-        return (async function* () {
-          await new Promise<void>((resolve) => {
-            if (options.signal.aborted) resolve();
-            else
-              options.signal.addEventListener("abort", () => resolve(), {
-                once: true,
+        return {
+          [Symbol.asyncIterator]: () => ({
+            next: async (): Promise<IteratorResult<never>> => {
+              await new Promise<void>((resolve) => {
+                if (options.signal.aborted) resolve();
+                else
+                  options.signal.addEventListener("abort", () => resolve(), {
+                    once: true,
+                  });
               });
-          });
-        })();
+              return { done: true, value: undefined };
+            },
+          }),
+        };
       },
     );
 

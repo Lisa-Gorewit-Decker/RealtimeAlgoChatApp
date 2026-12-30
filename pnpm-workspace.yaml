@@ -191,10 +191,10 @@ overrides:
   "brace-expansion@<2.0.0": "1.1.21"
   "brace-expansion@>=2.0.0 <3.0.0": "2.1.4"
   "brace-expansion@>=3.0.0 <4.0.0": "3.0.6"
-  "brace-expansion@>=4.0.0": "5.0.12"
+  "brace-expansion@>=4.0.0": "5.1.6"
   tar: "7.5.22"
   shell-quote: "1.11.0"
-  "minimatch@>=7.0.0": "11.0.10"
+  "minimatch@>=7.0.0": "11.0.29"
   body-parser: "2.4.0"
   # Keep the transitive OpenAPI parser dependency on a patched release.
   "fast-uri@<3.1.9": "3.1.9"
@@ -207,6 +207,8 @@ overrides:
   "react-native-svg>css-select": "7.0.0"
   # The vulnerable parse5 7.x line has no patched release.
   "parse5@<8.1.1": "8.1.1"
+  # Expo CLI code signing uses node-forge; 1.5.0 fixes the open forge advisories.
+  "node-forge@<1.5.0": "1.5.0"
   "nanoid@<4.0.0": "3.3.18"
   uuid: "11.1.1"
   # The upstream image-size package has no published fix for its parser loops.
