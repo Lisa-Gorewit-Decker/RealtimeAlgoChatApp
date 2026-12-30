@@ -11,12 +11,13 @@ name: ESLint
 
 on:
   push:
-    branches: [ "production" ]
+    branches: [ "main", "production" ]
   pull_request:
     # The branches below must be a subset of the branches above
     branches: [ "production" ]
   schedule:
     - cron: '24 8 * * 1'
+  workflow_dispatch:
 
 jobs:
   eslint:
