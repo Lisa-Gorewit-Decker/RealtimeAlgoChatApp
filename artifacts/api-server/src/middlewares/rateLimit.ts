@@ -39,7 +39,7 @@ export function createUserRateLimit({
 }
 
 function createRateLimitHandler(windowMs: number) {
-  return (req: Request, res: Response, _next: unknown) => {
+  return (req: Request, res: Response) => {
     const resetTime = (req as Request & { rateLimit?: { resetTime?: Date } })
       .rateLimit?.resetTime;
     const retryAfterSeconds = Math.max(
